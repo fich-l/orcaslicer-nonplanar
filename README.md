@@ -1,4 +1,4 @@
-# OrcaSlicer Nonplanar v0.1
+# OrcaSlicer Nonplanar v0.2
 
 > [!IMPORTANT]
 > **Downloads for macOS (Apple Silicon), Windows (x64) and Linux (x86_64)** in
@@ -6,7 +6,7 @@
 > The Windows and Linux builds are new and have only been tested automatically so far: please report how they
 > work for you. No Intel Mac and no ARM build for Windows or Linux.
 
-**Test release.** OrcaSlicer 2.4.2 with **nonplanar top surfaces**: the last shells of gently sloped tops
+**Test release.** OrcaSlicer 2.5.3 with **nonplanar top surfaces**: the last shells of gently sloped tops
 (up to 12°) follow the surface instead of being printed as stair steps. Every nonplanar move is checked against
 a hotend model, and the print order is planned so the nozzle never hits material that is already printed.
 
@@ -100,7 +100,7 @@ add the Quality setting *Use nonplanar layers* and switch it off.
 
 ### macOS
 
-Download `OrcaSlicer-Nonplanar-v0.1-macOS-arm64.dmg` from
+Download `OrcaSlicer-Nonplanar-v0.2-macOS-arm64.dmg` from
 [Releases](https://github.com/fich-l/orcaslicer-nonplanar/releases).
 
 1. Open the DMG and drag **OrcaSlicer Nonplanar** into **Applications**.
@@ -125,8 +125,8 @@ Requirements: Apple Silicon Mac (M1 or newer), macOS 11.3 or newer.
 ### Windows
 
 Download from [Releases](https://github.com/fich-l/orcaslicer-nonplanar/releases) either
-- `OrcaSlicer-Nonplanar-v0.1-Windows-x64-Setup.exe` (installer), or
-- `OrcaSlicer-Nonplanar-v0.1-Windows-x64-portable.zip` (unzip anywhere, then start `orca-slicer.exe` in the
+- `OrcaSlicer-Nonplanar-v0.2-Windows-x64-Setup.exe` (installer), or
+- `OrcaSlicer-Nonplanar-v0.2-Windows-x64-portable.zip` (unzip anywhere, then start `orca-slicer.exe` in the
   folder *OrcaSlicer Nonplanar*).
 
 The installer puts the app into its own folder (*OrcaSlicer Nonplanar*), next to a normal OrcaSlicer.
@@ -139,15 +139,15 @@ Requirements: Windows 10 or 11, 64-bit (x64).
 
 ### Linux
 
-Download `OrcaSlicer-Nonplanar-v0.1-Linux-x86_64.AppImage` from
+Download `OrcaSlicer-Nonplanar-v0.2-Linux-x86_64.AppImage` from
 [Releases](https://github.com/fich-l/orcaslicer-nonplanar/releases), then:
 
 ```bash
-chmod +x OrcaSlicer-Nonplanar-v0.1-Linux-x86_64.AppImage && ./OrcaSlicer-Nonplanar-v0.1-Linux-x86_64.AppImage
+chmod +x OrcaSlicer-Nonplanar-v0.2-Linux-x86_64.AppImage && ./OrcaSlicer-Nonplanar-v0.2-Linux-x86_64.AppImage
 ```
 
-- If the 3D view or dialogs misbehave on Wayland: `GDK_BACKEND=x11 ./OrcaSlicer-Nonplanar-v0.1-Linux-x86_64.AppImage`
-- If it won't start because FUSE is missing: `./OrcaSlicer-Nonplanar-v0.1-Linux-x86_64.AppImage --appimage-extract-and-run`
+- If the 3D view or dialogs misbehave on Wayland: `GDK_BACKEND=x11 ./OrcaSlicer-Nonplanar-v0.2-Linux-x86_64.AppImage`
+- If it won't start because FUSE is missing: `./OrcaSlicer-Nonplanar-v0.2-Linux-x86_64.AppImage --appimage-extract-and-run`
 
 Requirements: x86_64, built on Ubuntu 24.04 (distributions of that age or newer).
 
@@ -180,12 +180,12 @@ Please open an [issue](https://github.com/fich-l/orcaslicer-nonplanar/issues) wi
 - printer, nozzle, filament;
 - the project file (*File > Export > Export project as 3MF*) or the model;
 - the exact error message, or a screenshot of the preview;
-- the version line from the G-code header (`; OrcaSlicer Nonplanar v0.1 …`).
+- the version line from the G-code header (`; OrcaSlicer Nonplanar v0.2 …`).
 
 ## Source and license
 
 OrcaSlicer is licensed under the **GNU AGPL-3.0**; so is this modification (see `LICENSE`).
-The complete source is OrcaSlicer v2.4.2 (commit `8500fcdccaa10b5099ac20d252af3a7c560046f1`) plus
+The complete source is OrcaSlicer v2.5.3 (commit `40c05129f566f3aef354ef4f9a6b3761fc678365`) plus
 [`orca-nonplanar.patch`](orca-nonplanar.patch). How to build it is in [`BUILD.md`](BUILD.md) (macOS),
 [`BUILD-WINDOWS.md`](BUILD-WINDOWS.md) and [`BUILD-LINUX.md`](BUILD-LINUX.md).
 
@@ -199,7 +199,7 @@ This project stands on the work of others. Thank you!
   starting point of this project.
 - **The OrcaSlicer team and community** (SoftFever and all contributors), and the projects OrcaSlicer builds on:
   **Bambu Studio**, **PrusaSlicer** and **Slic3r**.
-- **[SFRSKZ](https://github.com/SFRSKZ)**: Windows port.
+- **[SFRSKZ](https://github.com/SFRSKZ)**: Windows port, faster slicing (parallel print-order planning).
 - **[3DEnthusiast](https://github.com/3DEnthusiast)**: Linux port.
 - **Anthropic's Claude** (in Claude Code), which supported coding.
 

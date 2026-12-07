@@ -2,9 +2,9 @@
 # the pinned commit + orca-nonplanar.patch (Windows also windows/orca-nonplanar-windows.patch,
 # installer identity only).
 #
-# Windows is built like the community Windows port (Visual Studio 2022, CMake 3.31,
-# build_release_vs2022.bat): NSIS installer + portable ZIP.
-# Linux is built like the community Linux port (Ubuntu 24.04, GCC, build_linux.sh): AppImage.
+# Both are built like OrcaSlicer's own CI (.github/workflows/build_orca.yml at the pin):
+# Windows with build_win.bat (Visual Studio, MSVC): NSIS installer + portable ZIP;
+# Linux with build_linux.sh (Ubuntu 24.04, Clang): AppImage.
 # Both run the nonplanar C++ tests and slice the test models; the G-code is uploaded for
 # comparison with the macOS build.
 name: Build Windows and Linux
@@ -19,7 +19,7 @@ on:
         default: both
 
 env:
-  ORCA_COMMIT: 8500fcdccaa10b5099ac20d252af3a7c560046f1   # OrcaSlicer v2.4.2
+  ORCA_COMMIT: 40c05129f566f3aef354ef4f9a6b3761fc678365   # OrcaSlicer v2.5.3
   # "Support sees the object ..." needs a model that is not part of this repository.
   TEST_FILTER: '[Nonplanar]~"Scenario: Support sees the object before the conformal shells were moved"'
 
@@ -62,36 +62,23 @@ jobs:
           "NP_VERSION=$v" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           "Version $v"
 
-      - name: CMake 3.31
-        uses: lukka/get-cmake@latest
-        with:
-          cmakeVersion: "~3.31.0"
-
-      # CMake must come before Strawberry Perl's c\bin on PATH, otherwise
-      # OrcaSlicer's CMakeLists.txt refuses to configure.
       - name: Tools
         run: |
           choco install strawberryperl nsis -y --no-progress
-          $cmake = Split-Path (Get-Command cmake).Source
-          "CMAKE_DIR=$cmake" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           cmake --version
-
-      - name: MSBuild
-        uses: microsoft/setup-msbuild@v2
 
       - name: Restore cached dependencies
         id: deps
         uses: actions/cache/restore@v4
         with:
           path: orca/deps/build/OrcaSlicer_dep
-          key: windows-vs2022-x64-orca-deps-${{ env.ORCA_COMMIT }}-${{ hashFiles('orca/deps/**') }}
+          key: windows-msvc-x64-orca-deps-${{ env.ORCA_COMMIT }}-${{ hashFiles('orca/deps/**') }}
 
       - name: Build dependencies
         if: ${{ steps.deps.outputs.cache-hit != 'true' }}
         working-directory: orca
         run: |
-          $env:PATH = "$env:CMAKE_DIR;$env:PATH"
-          .\build_release_vs2022.bat deps
+          .\build_win.bat -d --arch x64 --deps-dir deps/build --msvc --msbuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The batch file doesn't always pass errors on, so check the result.
           if (-not (Test-Path "deps/build/OrcaSlicer_dep/usr/local/include")) { throw "Dependencies were not built" }
@@ -107,8 +94,7 @@ jobs:
       - name: Build OrcaSlicer Nonplanar
         working-directory: orca
         run: |
-          $env:PATH = "$env:CMAKE_DIR;$env:PATH;C:\Strawberry\c\bin;C:\Strawberry\perl\bin"
-          .\build_release_vs2022.bat slicer
+          .\build_win.bat -s --tests -i --arch x64 --build-dir build --deps-dir deps/build --msvc --msbuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "build\OrcaSlicer\orca-slicer.exe")) {
             Get-ChildItem "build\OrcaSlicer" -ErrorAction SilentlyContinue | Select-Object -First 30
@@ -122,7 +108,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
 
           Push-Location orca\build
-          & "$env:CMAKE_DIR\cpack.exe" -G NSIS -C Release
+          cpack -G NSIS -C Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $setup = Get-ChildItem -Filter "OrcaSlicer_Nonplanar_Windows_Installer_*.exe" | Select-Object -First 1
           if (-not $setup) { throw "cpack wrote no installer" }
@@ -167,12 +153,8 @@ jobs:
           NONPLANAR_FIXTURES_DIR: ${{ github.workspace }}/np/tests/prusaslicer-nonplanar
           NONPLANAR_ORCA_PROFILES_DIR: ${{ github.workspace }}/np/tests/orcaslicer-nonplanar/profiles
         run: |
-          $env:PATH = "$env:CMAKE_DIR;$env:PATH"
-          $env:CMAKE_POLICY_VERSION_MINIMUM = "3.5"
-          cmake .. -DBUILD_TESTS=ON
-          cmake --build . --config Release --target fff_print_tests -- -m
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = Get-ChildItem -Recurse -Filter fff_print_tests.exe | Select-Object -First 1
+          if (-not $exe) { throw "fff_print_tests.exe not built" }
           & $exe.FullName $env:TEST_FILTER
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -252,13 +234,13 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: orca/deps/build/OrcaSlicer_dep
-          key: linux-gcc-x64-orca-deps-${{ env.ORCA_COMMIT }}-${{ hashFiles('orca/deps/**') }}
+          key: linux-clang-x64-orca-deps-${{ env.ORCA_COMMIT }}-${{ hashFiles('orca/deps/**') }}
 
       - name: Build dependencies
         if: ${{ steps.deps.outputs.cache-hit != 'true' }}
         working-directory: orca
         run: |
-          ./build_linux.sh -dr
+          ./build_linux.sh -drlL
           test -d deps/build/OrcaSlicer_dep/usr/local/include || { echo "Dependencies were not built"; exit 1; }
 
       - name: Save dependencies
@@ -271,7 +253,7 @@ jobs:
       - name: Build OrcaSlicer Nonplanar, tests and AppImage
         working-directory: orca
         run: |
-          ./build_linux.sh -srti
+          ./build_linux.sh -istrlL
           ./scripts/check_appimage_libs.sh ./build/package ./build/package/bin/orca-slicer
           ls -la build/*.AppImage
 

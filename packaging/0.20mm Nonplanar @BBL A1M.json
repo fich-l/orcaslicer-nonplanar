@@ -4,7 +4,7 @@
     "inherits": "0.20mm Standard @BBL A1M",
     "from": "User",
     "is_custom_defined": "0",
-    "version": "2.4.2.0",
+    "version": "2.5.3.0",
     "compatible_printers": ["Bambu Lab A1 mini 0.4 nozzle"],
     "top_shell_layers": "3",
     "reduce_crossing_wall": "1",

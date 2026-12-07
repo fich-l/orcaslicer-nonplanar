@@ -1,8 +1,8 @@
 diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
-index 9b67d7ab..ae710f98 100644
+index 92c739b8..fee2d7ab 100644
 --- a/src/libslic3r/CMakeLists.txt
 +++ b/src/libslic3r/CMakeLists.txt
-@@ -332,6 +332,12 @@ set(lisbslic3r_sources
+@@ -404,6 +404,12 @@ set(lisbslic3r_sources
      PlaceholderParser.hpp
      Platform.cpp
      Platform.hpp
@@ -16,10 +16,10 @@ index 9b67d7ab..ae710f98 100644
      PNGReadWrite.hpp
      Point.cpp
 diff --git a/src/libslic3r/ExtrusionEntity.cpp b/src/libslic3r/ExtrusionEntity.cpp
-index 36955a19..1755c7eb 100644
+index cf45eac0..80b28ace 100644
 --- a/src/libslic3r/ExtrusionEntity.cpp
 +++ b/src/libslic3r/ExtrusionEntity.cpp
-@@ -35,12 +35,21 @@ void ExtrusionPath::simplify(double tolerance)
+@@ -48,12 +48,21 @@ void ExtrusionPath::simplify(double tolerance)
      if (this->z_contoured) {
          return;
      }
@@ -42,7 +42,7 @@ index 36955a19..1755c7eb 100644
          return;
      }
      this->polyline.simplify_by_fitting_arc(tolerance);
-@@ -287,7 +296,39 @@ void ExtrusionLoop::split_at(const Point &point, bool prefer_non_overhang, const
+@@ -300,7 +309,39 @@ void ExtrusionLoop::split_at(const Point &point, bool prefer_non_overhang, const
      ExtrusionPath p1(path.role(), path.mm3_per_mm, path.width, path.height);
      ExtrusionPath p2(path.role(), path.mm3_per_mm, path.width, path.height);
      p1.z_contoured = p2.z_contoured = path.z_contoured;
@@ -83,17 +83,18 @@ index 36955a19..1755c7eb 100644
      if (this->paths.size() == 1) {
          if (!p1.polyline.is_valid()) {
 diff --git a/src/libslic3r/ExtrusionEntity.hpp b/src/libslic3r/ExtrusionEntity.hpp
-index 180312aa..07baa04e 100644
+index 73e06d7d..e6296683 100644
 --- a/src/libslic3r/ExtrusionEntity.hpp
 +++ b/src/libslic3r/ExtrusionEntity.hpp
-@@ -6,11 +6,19 @@
+@@ -7,6 +7,7 @@
  #include "Polyline.hpp"
  
  #include <assert.h>
 +#include <atomic>
-+#include <cstdint>
- #include <string_view>
- #include <numeric>
+ #include <cstdint>
+ #include <string>
+ #include <cstddef>
+@@ -17,6 +18,12 @@
  
  namespace Slic3r {
  
@@ -106,7 +107,7 @@ index 180312aa..07baa04e 100644
  class ExPolygon;
  using ExPolygons = std::vector<ExPolygon>;
  class ExtrusionEntityCollection;
-@@ -164,6 +172,15 @@ public:
+@@ -185,6 +192,15 @@ public:
      float height;
      double smooth_speed = 0;
      bool z_contoured = false;
@@ -122,7 +123,7 @@ index 180312aa..07baa04e 100644
  
      ExtrusionPath() : mm3_per_mm(-1), width(-1), height(-1), m_role(erNone), m_no_extrusion(false) {}
      ExtrusionPath(ExtrusionRole role) : mm3_per_mm(-1), width(-1), height(-1), m_role(role), m_no_extrusion(false) {}
-@@ -178,6 +195,11 @@ public:
+@@ -199,6 +215,11 @@ public:
          , height(rhs.height)
          , smooth_speed(rhs.smooth_speed)
          , z_contoured(rhs.z_contoured)
@@ -134,7 +135,7 @@ index 180312aa..07baa04e 100644
          , m_can_reverse(rhs.m_can_reverse)
          , m_role(rhs.m_role)
          , m_no_extrusion(rhs.m_no_extrusion)
-@@ -191,6 +213,11 @@ public:
+@@ -212,6 +233,11 @@ public:
          , height(rhs.height)
          , smooth_speed(rhs.smooth_speed)
          , z_contoured(rhs.z_contoured)
@@ -146,7 +147,7 @@ index 180312aa..07baa04e 100644
          , m_can_reverse(rhs.m_can_reverse)
          , m_role(rhs.m_role)
          , m_no_extrusion(rhs.m_no_extrusion)
-@@ -204,6 +231,11 @@ public:
+@@ -225,6 +251,11 @@ public:
          , height(rhs.height)
          , smooth_speed(rhs.smooth_speed)
          , z_contoured(rhs.z_contoured)
@@ -158,7 +159,7 @@ index 180312aa..07baa04e 100644
          , m_can_reverse(rhs.m_can_reverse)
          , m_role(rhs.m_role)
          , m_no_extrusion(rhs.m_no_extrusion)
-@@ -217,6 +249,11 @@ public:
+@@ -238,6 +269,11 @@ public:
          , height(rhs.height)
          , smooth_speed(rhs.smooth_speed)
          , z_contoured(rhs.z_contoured)
@@ -170,7 +171,7 @@ index 180312aa..07baa04e 100644
          , m_can_reverse(rhs.m_can_reverse)
          , m_role(rhs.m_role)
          , m_no_extrusion(rhs.m_no_extrusion)
-@@ -231,6 +268,11 @@ public:
+@@ -252,6 +288,11 @@ public:
          this->height = rhs.height;
          this->smooth_speed = rhs.smooth_speed;
          this->z_contoured = rhs.z_contoured;
@@ -182,7 +183,7 @@ index 180312aa..07baa04e 100644
          this->overhang_degree = rhs.overhang_degree;
          this->curve_degree = rhs.curve_degree;
          this->polyline = rhs.polyline;
-@@ -245,6 +287,11 @@ public:
+@@ -266,6 +307,11 @@ public:
          this->height = rhs.height;
          this->smooth_speed = rhs.smooth_speed;
          this->z_contoured = rhs.z_contoured;
@@ -195,10 +196,10 @@ index 180312aa..07baa04e 100644
          this->curve_degree = rhs.curve_degree;
          this->polyline = std::move(rhs.polyline);
 diff --git a/src/libslic3r/Fill/Fill.cpp b/src/libslic3r/Fill/Fill.cpp
-index e9517480..a2eff09a 100644
+index d2d6bfb0..5d7ab221 100644
 --- a/src/libslic3r/Fill/Fill.cpp
 +++ b/src/libslic3r/Fill/Fill.cpp
-@@ -22,6 +22,27 @@
+@@ -54,6 +54,27 @@ namespace Slic3r::FillLightning { class Generator; }
  
  namespace Slic3r {
  
@@ -226,9 +227,9 @@ index e9517480..a2eff09a 100644
  // Calculate infill rotation angle (in radians) for a given layer from a rotation template.
  // Grammar subset handled (rotation only):
  //   [±]α[*Z or !][joint][-][N|B|T][length][* or !]
-@@ -272,6 +293,12 @@ struct SurfaceFillParams
-     // For Gyroid: when true, use the parameterized "optimized" wave.
-     bool gyroid_optimized = false;
+@@ -327,6 +348,12 @@ struct SurfaceFillParams
+     // Orca: forced print order of surface fill loops/fragments for center-based patterns.
+     SurfaceFillOrder fill_order = SurfaceFillOrder::Default;
  
 +	// Nonplanar material shell identity (target surface, shell offset).
 +	// Fills of different shells must never be merged into one group: the
@@ -239,28 +240,28 @@ index e9517480..a2eff09a 100644
  	bool operator<(const SurfaceFillParams &rhs) const {
  #define RETURN_COMPARE_NON_EQUAL(KEY) if (this->KEY < rhs.KEY) return true; if (this->KEY > rhs.KEY) return false;
  #define RETURN_COMPARE_NON_EQUAL_TYPED(TYPE, KEY) if (TYPE(this->KEY) < TYPE(rhs.KEY)) return true; if (TYPE(this->KEY) > TYPE(rhs.KEY)) return false;
-@@ -303,6 +330,8 @@ struct SurfaceFillParams
- 		RETURN_COMPARE_NON_EQUAL(infill_lock_depth);
- 		RETURN_COMPARE_NON_EQUAL(skin_infill_depth);		RETURN_COMPARE_NON_EQUAL(infill_overhang_angle);
- 		RETURN_COMPARE_NON_EQUAL(gyroid_optimized);
+@@ -367,6 +394,8 @@ struct SurfaceFillParams
+         RETURN_COMPARE_NON_EQUAL(center_of_surface_pattern);
+         RETURN_COMPARE_NON_EQUAL(separated_infills);
+ 		RETURN_COMPARE_NON_EQUAL_TYPED(unsigned, fill_order);
 +		RETURN_COMPARE_NON_EQUAL(nonplanar_surface_id);
 +		RETURN_COMPARE_NON_EQUAL(nonplanar_shell_offset);
  
  		return false;
  	}
-@@ -329,7 +358,9 @@ struct SurfaceFillParams
- 				this->infill_lock_depth       == rhs.infill_lock_depth       &&
- 				this->skin_infill_depth       == rhs.skin_infill_depth       &&
-                 this->infill_overhang_angle   == rhs.infill_overhang_angle   &&
--                this->gyroid_optimized        == rhs.gyroid_optimized;
-+                this->gyroid_optimized        == rhs.gyroid_optimized        &&
+@@ -400,7 +429,9 @@ struct SurfaceFillParams
+                 this->adaptive_infill_interior_density   == rhs.adaptive_infill_interior_density   &&
+                 this->adaptive_infill_gradient  == rhs.adaptive_infill_gradient  &&
+                 this->smooth_factor           == rhs.smooth_factor           &&
+-                this->fill_order              == rhs.fill_order;
++                this->fill_order              == rhs.fill_order &&
 +				this->nonplanar_surface_id    == rhs.nonplanar_surface_id    &&
 +				this->nonplanar_shell_offset  == rhs.nonplanar_shell_offset;
  	}
  };
  
-@@ -878,7 +909,18 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
-                     params.symmetric_infill_y_axis = region_config.symmetric_infill_y_axis;
+@@ -961,7 +992,18 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
+                     params.infill_complete_top = region_config.infill_complete_top;
                  }
  
 -                if (surface.is_solid()) {
@@ -279,9 +280,9 @@ index e9517480..a2eff09a 100644
                      if (surface.is_external() && !is_bridge) {
                          if (surface.is_top()) {
                              params.pattern = region_config.top_surface_pattern.value;
-@@ -940,7 +982,24 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
-                                                                    region_config.solid_infill_rotate_template.value);
-                     params.fixed_angle = !region_config.solid_infill_rotate_template.value.empty();
+@@ -1054,7 +1096,24 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
+                         params.fixed_angle = !region_config.solid_infill_rotate_template.value.empty();
+                     }
                  }
 +                if (surface.is_nonplanar() && object_config.set_nonplanar_top_surface_direction.value) {
 +                    // Fixed direction of the top shell; each shell below
@@ -304,7 +305,7 @@ index e9517480..a2eff09a 100644
  
                  // ORCA: Align infill angle to model
                  float align_offset = 0.f;
-@@ -1122,6 +1181,8 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
+@@ -1236,6 +1295,8 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
  	        	}
  	        if (internal_solid_fill == nullptr) {
  	        	// Produce another solid fill.
@@ -313,7 +314,7 @@ index e9517480..a2eff09a 100644
  		        params.extruder 	 = layerm.region().extruder(frSolidInfill);
                  const auto top_pattern = layerm.region().config().top_surface_pattern;
                  if(top_pattern == ipMonotonic || top_pattern == ipMonotonicLine)
-@@ -1351,9 +1412,13 @@ void Layer::make_fills(FillAdaptive::Octree* adaptive_fill_octree, FillAdaptive:
+@@ -1518,9 +1579,13 @@ void Layer::make_fills(const FillAdaptive::RegionOctrees* fill_octrees, FillLigh
                      params.density = 1.0f - (1.0f - elefant_density) * (elefant_layers - (f->layer_id - 1)) / elefant_layers; // Reverse calculation - The higher layer number means the higher density. Counting starts from the second layer.
              }
              // make fill
@@ -329,21 +330,22 @@ index e9517480..a2eff09a 100644
      }
  
 diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
-index b9a81c54..c8b76d9a 100644
+index f819b13e..26b08855 100644
 --- a/src/libslic3r/GCode.cpp
 +++ b/src/libslic3r/GCode.cpp
-@@ -6,6 +6,7 @@
- #include "libslic3r.h"
- #include "I18N.hpp"
+@@ -33,6 +33,7 @@
+ #include "IMEXHelpers.hpp"
  #include "GCode.hpp"
+ #include <cstdio>
 +#include "Feature/FuzzySkin/FuzzySkin.hpp"
  #include "Exception.hpp"
+ #include "LifecycleEvents.hpp"
  #include "ExtrusionEntity.hpp"
- #include "EdgeGrid.hpp"
-@@ -84,6 +85,181 @@ using namespace std::literals::string_view_literals;
+@@ -200,6 +201,182 @@ std::optional<Vec2d> emitted_xy_after_gcode(const std::string &gcode, const Vec2
  
- namespace Slic3r {
+ } // namespace
  
++
 +// ---- Nonplanar top shells (ported from PrusaSlicer Nonplanar) ----
 +//
 +// Nonplanar surfaces are moved into a shared nominal layer.  The ordinary
@@ -522,7 +524,7 @@ index b9a81c54..c8b76d9a 100644
      //! macro used to mark string used at localization,
      //! return same string
  #define L(s) (s)
-@@ -2474,6 +2650,21 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+@@ -3461,6 +3638,21 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
      m_last_height  = 0.f;
      m_last_layer_z = 0.f;
      m_max_layer_z  = 0.f;
@@ -542,9 +544,9 @@ index b9a81c54..c8b76d9a 100644
 +        this->queue_advanced_conformal(print);
 +    }
      m_last_width = 0.f;
+     m_last_layer_accumulated_mass = 0.0;
      m_is_role_based_fan_on.fill(false);
-     m_role_based_fan_marker_layer.fill(-1);
-@@ -2574,6 +2765,11 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+@@ -4261,6 +4453,11 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
          file.write_format("; HEADER_BLOCK_START\n");
          // Write information on the generator.
          file.write_format("; generated by %s on %s\n", Slic3r::header_slic3r_generated().c_str(), Slic3r::Utils::local_timestamp().c_str());
@@ -556,7 +558,7 @@ index b9a81c54..c8b76d9a 100644
          if (is_bbl_printers)
              file.write_format(";%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Estimated_Printing_Time_Placeholder).c_str());
          //BBS: total layer number
-@@ -3445,6 +3641,13 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+@@ -4837,6 +5034,13 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
                  file.write(m_wipe_tower->finalize(*this));
          }
      }
@@ -570,23 +572,23 @@ index b9a81c54..c8b76d9a 100644
      //BBS: the last retraction
      // Write end commands to file.
      file.write(this->retract(false, true));
-@@ -5143,6 +5346,15 @@ LayerResult GCode::process_layer(
-     }
+@@ -6524,6 +6728,15 @@ std::string GCode::generate_timelapse_gcode(const Print &print, coordf_t print_z
+ {
+     if (!m_writer.filament())
+         return {};
++    // Timelapse is off unless enabled (default off in this build).
++    if (! print.config().timelapse_enabled.value)
++        return {};
++    // Nonplanar prints: no timelapse moves.  Their travel to the parking
++    // position runs at the current layer height, which the nonplanar
++    // deposition plan does not check against conformal material.
++    for (const PrintObject *object : print.objects())
++        if (object->config().use_nonplanar_layers.value)
++            return {};
  
-     auto insert_timelapse_gcode = [this, print_z, &print, &most_used_extruder, &layer_object_label_ids,&printed_objects = std::as_const(m_printed_objects)]() -> std::string {
-+        // Timelapse is off unless enabled (default off in this build).
-+        if (! print.config().timelapse_enabled.value)
-+            return std::string();
-+        // Nonplanar prints: no timelapse moves.  Their travel to the parking
-+        // position runs at the current layer height, which the nonplanar
-+        // deposition plan does not check against conformal material.
-+        for (const PrintObject *object : print.objects())
-+            if (object->config().use_nonplanar_layers.value)
-+                return std::string();
-         PosPickCtx ctx;
-         ctx.curr_pos = { (coord_t)(scale_(m_writer.get_position().x())),(coord_t)(scale_(m_writer.get_position().y())) };
-         ctx.curr_layer = this->layer();
-@@ -5376,6 +5588,16 @@ LayerResult GCode::process_layer(
+     std::string timelapse_gcode;
+     if (!print.config().time_lapse_gcode.value.empty()) {
+@@ -7687,6 +7900,16 @@ LayerResult GCode::process_layer(
                  // checking anything here.
                  m_extrusion_quality_estimator.set_current_object(&instance_to_print.print_object);
  
@@ -603,15 +605,11 @@ index b9a81c54..c8b76d9a 100644
                  // When starting a new object, use the external motion planner for the first travel move.
                  const Point &offset = instance_to_print.print_object.instances()[instance_to_print.instance_id].shift;
                  std::pair<const PrintObject*, Point> this_object_copy(&instance_to_print.print_object, offset);
-@@ -5431,7 +5653,26 @@ LayerResult GCode::process_layer(
+@@ -7770,6 +7993,21 @@ LayerResult GCode::process_layer(
+                             island_order.emplace_back(i);
+                     }
                  }
-                 //FIXME order islands?
-                 // Sequential tool path ordering of multiple parts within the same object, aka. perimeter tracking (#5511)
--                for (ObjectByExtruder::Island &island : instance_to_print.object_by_extruder.islands) {
 +                // Nonplanar: islands with conformal shells first, supporting shells before the visible one.
-+                std::vector<ObjectByExtruder::Island*> ordered_islands;
-+                for (ObjectByExtruder::Island &island : instance_to_print.object_by_extruder.islands)
-+                    ordered_islands.push_back(&island);
 +                if (! m_nonplanar_deferral.empty()) {
 +                    auto island_key = [](const ObjectByExtruder::Island &island) {
 +                        NonplanarIslandKey key;
@@ -621,17 +619,15 @@ index b9a81c54..c8b76d9a 100644
 +                        }
 +                        return key;
 +                    };
-+                    std::stable_sort(ordered_islands.begin(), ordered_islands.end(),
-+                        [&island_key](const ObjectByExtruder::Island *left, const ObjectByExtruder::Island *right) {
-+                            return nonplanar_island_before(island_key(*left), island_key(*right));
++                    std::stable_sort(island_order.begin(), island_order.end(),
++                        [&island_key, &islands](size_t left, size_t right) {
++                            return nonplanar_island_before(island_key(islands[left]), island_key(islands[right]));
 +                        });
 +                }
-+                for (ObjectByExtruder::Island *island_ptr : ordered_islands) {
-+                    ObjectByExtruder::Island &island = *island_ptr;
+                 for (size_t island_idx : island_order) {
+                     ObjectByExtruder::Island &island = islands[island_idx];
                      const auto& by_region_specific = is_anything_overridden ? island.by_region_per_copy(by_region_per_copy_cache, static_cast<unsigned int>(instance_to_print.instance_id), extruder_id, print_wipe_extrusions != 0) : island.by_region;
-                     // When starting a new object, use the external motion planner for the first travel move.
-                     const Point& offset = instance_to_print.print_object.instances()[instance_to_print.instance_id].shift;
-@@ -5467,6 +5708,8 @@ LayerResult GCode::process_layer(
+@@ -7810,6 +8048,8 @@ LayerResult GCode::process_layer(
                      // ironing
                      gcode += this->extrude_infill(print,by_region_specific, true);
                  }
@@ -640,7 +636,15 @@ index b9a81c54..c8b76d9a 100644
  
                  if (this->config().gcode_label_objects) {
                      gcode += std::string("; stop printing object ") +
-@@ -5685,6 +5928,7 @@ std::string GCode::preamble()
+@@ -8108,7 +8348,6 @@ LayerResult GCode::process_layer(
+                         gcode += this->extrude_infill(print, by_region_specific, true);
+                     }
+                 }
+-
+                 // --- Shared support ---
+                 if (instance_to_print.object_by_extruder.support && !instance_to_print.object_by_extruder.support->empty()) {
+                     if (use_per_volume) {
+@@ -8483,6 +8722,7 @@ std::string GCode::preamble()
  std::string GCode::change_layer(coordf_t print_z)
  {
      std::string gcode;
@@ -648,7 +652,7 @@ index b9a81c54..c8b76d9a 100644
      if (m_layer_count > 0)
          // Increment a progress bar indicator.
          gcode += m_writer.update_progress(++ m_layer_index, m_layer_count);
-@@ -5768,14 +6012,20 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
+@@ -8567,7 +8807,12 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
      // or, if `start_point` is specified, start the loop at point closest to it
      Point last_pos = start_point ? *start_point : this->last_pos();
      float seam_overhang = std::numeric_limits<float>::lowest();
@@ -662,16 +666,17 @@ index b9a81c54..c8b76d9a 100644
          assert(m_layer != nullptr);
          m_seam_placer.place_seam(m_layer, loop, last_pos, seam_overhang);
      } else
-         loop.split_at(last_pos, false);
- 
-     const auto seam_scarf_type = m_config.seam_slope_type.value;
+@@ -8579,7 +8824,8 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
+     // axis into the previous layer's wall at the seam (0.28 mm at 45 degrees per
+     // 0.2 mm layer); with an aligned seam that ram repeats at the same spot on
+     // every layer and knocks the part loose.
 -    bool enable_seam_slope = ((seam_scarf_type == SeamScarfType::External && !is_hole) || seam_scarf_type == SeamScarfType::All) &&
 +    bool enable_seam_slope = ! conformal_loop && ! m_loop_seam_placed &&
 +        ((seam_scarf_type == SeamScarfType::External && !is_hole) || seam_scarf_type == SeamScarfType::All) &&
-         !m_config.spiral_mode &&
+         !m_config.spiral_mode && !m_config.belt_printer.value &&
          (loop.role() == erExternalPerimeter || (loop.role() == erPerimeter && m_config.seam_slope_inner_walls)) &&
          layer_id() > 0;
-@@ -5821,7 +6071,7 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
+@@ -8625,7 +8871,7 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
      // If region perimeters size not greater than or equal to 2, then skip the wipe inside move as we will extrude in mid air
      // as no neighbouring perimeter exists. If an internal perimeter exists, we should find 2 perimeters touching the de-retraction point
      // 1 - the currently printed external perimeter and 2 - the neighbouring internal perimeter.
@@ -680,44 +685,42 @@ index b9a81c54..c8b76d9a 100644
          const bool is_full_loop_ccw = loop.polygon().is_counter_clockwise();
          bool is_hole_loop = (loop.loop_role() & ExtrusionLoopRole::elrHole) != 0;
          const double nozzle_diam = nozzle_diameter;
-@@ -5976,7 +6226,9 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
-     }
+@@ -8783,13 +9029,15 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
+     const bool is_ccw = loop.is_counter_clockwise();
  
-     // BBS
+     std::optional<Point> wipe_on_loops_dest;
+-    if (m_config.wipe_on_loops.value && paths.back().role() == erExternalPerimeter &&
++    if (! conformal_loop && m_config.wipe_on_loops.value && paths.back().role() == erExternalPerimeter &&
+         m_layer != nullptr && m_config.wall_loops.value > 1 && paths.front().size() >= 2 &&
+         paths.back().polyline.points.size() >= 2)
+         wipe_on_loops_dest = wipe_on_loops_destination(paths, scale_(nozzle_diameter), is_ccw, is_hole);
+ 
+     // Orca: store loop paths in print order because inward offsets use this orientation.
 -    if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
 +    if (conformal_loop || m_emitting_deferred) {
 +        m_wipe.reset_path();
 +    } else if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
-         m_wipe.path = Polyline();
-         for (ExtrusionPath &path : paths) {
-             //BBS: Don't need to save duplicated point into wipe path
-@@ -5991,7 +6243,7 @@ std::string GCode::extrude_loop(const ExtrusionLoop&        loop_ref,
+         m_wipe.update_path(paths);
+ 
+         // A loop's role is its first path's role. An overhanging start must
+@@ -8885,18 +9133,225 @@ std::string GCode::extrude_multi_path(const ExtrusionMultiPath& multipath, const
      }
  
-     // make a little move inwards before leaving loop
--    if (m_config.wipe_on_loops.value && paths.back().role() == erExternalPerimeter && m_layer != NULL && m_config.wall_loops.value > 1 && paths.front().size() >= 2 && paths.back().polyline.points.size() >= 3) {
-+    if (! conformal_loop && m_config.wipe_on_loops.value && paths.back().role() == erExternalPerimeter && m_layer != NULL && m_config.wall_loops.value > 1 && paths.front().size() >= 2 && paths.back().polyline.points.size() >= 3) {
-         // detect angle between last and first segment
-         // the side depends on the original winding order of the polygon (inwards for contours, outwards for holes)
-         //FIXME improve the algorithm in case the loop is tiny.
-@@ -6066,7 +6318,9 @@ std::string GCode::extrude_multi_path(const ExtrusionMultiPath& multipath, const
-     }
- 
-     // BBS
--    if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
-+    if (has_nonplanar_source(multipath) || m_emitting_deferred) {
+     // Orca: multipath wipes retrace the extrusion in reverse order.
+-    if (m_wipe.enable && FILAMENT_CONFIG(wipe))
++    if (has_nonplanar_source(multipath) || m_emitting_deferred)
 +        m_wipe.reset_path();
-+    } else if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
-         m_wipe.path = Polyline();
-         for (const ExtrusionPath &path : multipath.paths) {
-             //BBS: Don't need to save duplicated point into wipe path
-@@ -6084,11 +6338,214 @@ std::string GCode::extrude_multi_path(const ExtrusionMultiPath& multipath, const
++    else if (m_wipe.enable && FILAMENT_CONFIG(wipe))
+         m_wipe.update_path(multipath.paths, true);
+ 
      return gcode;
  }
  
 +void GCode::queue_advanced_conformal(const Print &print)
 +{
-+    for (const auto &[object, plan] : m_nonplanar_deferral) {
++    for (const auto &entry : m_nonplanar_deferral) {
++        const PrintObject       *object = entry.first;
++        const NonplanarDeferral &plan   = entry.second;
 +        if (plan.advanced_paths == 0)
 +            continue;
 +        for (const Layer *layer : object->layers()) {
@@ -913,10 +916,11 @@ index b9a81c54..c8b76d9a 100644
 +    return gcode;
 +}
 +
- std::string GCode::extrude_entity(const ExtrusionEntity&      entity,
-                                   const std::string&          description,
-                                   double                      speed,
-                                   const ExtrusionEntitiesPtr& region_perimeters)
+ std::string GCode::extrude_entity(const ExtrusionEntity&                     entity,
+                                   const std::string&                         description,
+                                   double                                     speed,
+                                   const std::vector<const ExtrusionEntity*>& region_perimeters,
+                                   const WipeInwardSupport*                   wipe_support)
  {
 +    if (m_deferral_plan != nullptr) {
 +        std::string gcode;
@@ -926,7 +930,7 @@ index b9a81c54..c8b76d9a 100644
      if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(&entity))
          return this->extrude_path(*path, description, speed);
      else if (const ExtrusionMultiPath* multipath = dynamic_cast<const ExtrusionMultiPath*>(&entity))
-@@ -6107,7 +6564,11 @@ std::string GCode::extrude_path(const ExtrusionPath& path, const std::string& de
+@@ -8915,7 +9370,11 @@ std::string GCode::extrude_path(const ExtrusionPath& path, const std::string& de
      m_multi_flow_segment_path_average_mm3_per_mm = 0;
      //    description += ExtrusionEntity::role_to_string(path.role());
      std::string gcode = this->_extrude(path, description, speed);
@@ -936,33 +940,48 @@ index b9a81c54..c8b76d9a 100644
 +        // (nor along deferred material, see m_emitting_deferred).
 +        m_wipe.reset_path();
 +    } else if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
+         m_wipe.reset_path();
          m_wipe.path = path.polyline.to_polyline();
-         if (is_tree(this->config().support_type) && (path.role() == erSupportMaterial || path.role() == erSupportMaterialInterface || path.role() == erSupportTransition)) {
-             if ((m_wipe.path.first_point() - m_wipe.path.last_point()).cast<double>().norm() > scale_(0.2)) {
-@@ -6140,7 +6601,13 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
+         if (is_tree(this->config().support_type) && is_support(path.role())) {
+@@ -8949,6 +9408,12 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
                  : (m_config.is_infill_first == is_infill_first);
              if (!should_print) continue;
  
--            for (const ExtrusionEntity* ee : region.perimeters)
 +            m_current_region = &print.get_print_region(&region - &by_region.front());
 +            // Nonplanar: conformal perimeters first, supporting shells before the
 +            // visible one; planar perimeters keep their order after them.
-+            ExtrusionEntitiesPtr perimeters = region.perimeters;
++            std::vector<const ExtrusionEntity*> perimeters = region.perimeters;
 +            std::stable_sort(perimeters.begin(), perimeters.end(),
 +                [](const ExtrusionEntity *left, const ExtrusionEntity *right) { return nonplanar_before_planar(*left, *right); });
-+            for (const ExtrusionEntity* ee : perimeters)
-                 gcode += this->extrude_entity(*ee, "perimeter", -1., region.perimeters);
-         }
-     return gcode;
-@@ -6161,14 +6628,26 @@ std::string GCode::extrude_infill(const Print &print, const std::vector<ObjectBy
+             // Build the printed prefix once in emission order, scoped to this
+             // region. Disabled or zero-length wipes need no support geometry.
+             std::optional<WipeInwardSupport> wipe_support;
+@@ -8983,7 +9448,7 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
+                     if (!waits_for_infill(ee))
+                         wipe_support->append(*ee);
+ 
+-            for (const ExtrusionEntity* ee : region.perimeters) {
++            for (const ExtrusionEntity* ee : perimeters) {
+                 if (defer_unsupported && waits_for_infill(ee) != unsupported_loops_only)
+                     continue;
+                 gcode += this->extrude_entity(*ee, "perimeter", -1., region.perimeters,
+@@ -9011,22 +9476,34 @@ std::string GCode::extrude_infill(const Print &print, const std::vector<ObjectBy
                      extrusions.emplace_back(ee);
              if (! extrusions.empty()) {
                  m_config.apply(print.get_print_region(&region - &by_region.front()).config());
--                chain_and_reorder_extrusion_entities(extrusions, m_last_pos.to_point());
+-                reversed.clear();
+-                chain_and_reorder_extrusion_entities(extrusions, m_last_pos.to_point(), reversed);
+-                // The reversed copies are in chain order.
+-                auto next_reversed = reversed.begin();
 -                for (const ExtrusionEntity *fill : extrusions) {
+-                    ExtrusionEntity *own_copy = next_reversed != reversed.end() && next_reversed->get() == fill ? (next_reversed++)->get() : nullptr;
 -                    auto *eec = dynamic_cast<const ExtrusionEntityCollection*>(fill);
 -                    if (eec) {
--                        for (ExtrusionEntity *ee : eec->chained_path_from(m_last_pos.to_point()).entities)
+-                        // A reversed copy is owned here and can be moved from.
+-                        ExtrusionEntityCollection chained = own_copy ? std::move(static_cast<ExtrusionEntityCollection&>(*own_copy)) : ExtrusionEntityCollection(*eec);
+-                        if (!chained.no_sort)
+-                            chain_and_reorder_extrusion_entities(chained.entities, m_last_pos.to_point());
+-                        for (ExtrusionEntity *ee : chained.entities)
 -                            gcode += this->extrude_entity(*ee, extrusion_name);
 -                    } else
 -                        gcode += this->extrude_entity(*fill, extrusion_name);
@@ -975,21 +994,29 @@ index b9a81c54..c8b76d9a 100644
 +                    size_t group_end = group_begin + 1;
 +                    while (group_end < extrusions.size() && same_nonplanar_emission_group(*extrusions[group_begin], *extrusions[group_end]))
 +                        ++ group_end;
-+                    ExtrusionEntitiesPtr group(extrusions.begin() + group_begin, extrusions.begin() + group_end);
-+                    chain_and_reorder_extrusion_entities(group, m_last_pos.to_point());
++                    std::vector<const ExtrusionEntity*> group(extrusions.begin() + group_begin, extrusions.begin() + group_end);
++                    group_begin = group_end;
++                    reversed.clear();
++                    chain_and_reorder_extrusion_entities(group, m_last_pos.to_point(), reversed);
++                    // The reversed copies are in chain order.
++                    auto next_reversed = reversed.begin();
 +                    for (const ExtrusionEntity *fill : group) {
++                        ExtrusionEntity *own_copy = next_reversed != reversed.end() && next_reversed->get() == fill ? (next_reversed++)->get() : nullptr;
 +                        auto *eec = dynamic_cast<const ExtrusionEntityCollection*>(fill);
 +                        if (eec) {
-+                            for (ExtrusionEntity *ee : eec->chained_path_from(m_last_pos.to_point()).entities)
++                            // A reversed copy is owned here and can be moved from.
++                            ExtrusionEntityCollection chained = own_copy ? std::move(static_cast<ExtrusionEntityCollection&>(*own_copy)) : ExtrusionEntityCollection(*eec);
++                            if (!chained.no_sort)
++                                chain_and_reorder_extrusion_entities(chained.entities, m_last_pos.to_point());
++                            for (ExtrusionEntity *ee : chained.entities)
 +                                gcode += this->extrude_entity(*ee, extrusion_name);
 +                        } else
 +                            gcode += this->extrude_entity(*fill, extrusion_name);
 +                    }
-+                    group_begin = group_end;
                  }
              }
          }
-@@ -6303,6 +6782,9 @@ void GCode::GCodeOutputStream::write_format(const char* format, ...)
+@@ -9185,6 +9662,9 @@ void GCode::GCodeOutputStream::write_format(const char* format, ...)
  
  bool GCode::_needSAFC(const ExtrusionPath &path)
  {
@@ -999,9 +1026,9 @@ index b9a81c54..c8b76d9a 100644
      if (!m_small_area_infill_flow_compensator || !m_config.small_area_infill_flow_compensation.value)
          return false;
  
-@@ -6349,6 +6831,43 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
-     if (is_bridge(path.role()))
-         description += " (bridge)";
+@@ -9367,6 +9847,43 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+         }
+     }
  
 +    // Nonplanar (ported from PrusaSlicer Nonplanar): absolute heights, task
 +    // provenance for the acceptance checks, and the per-move slope check of the
@@ -1011,7 +1038,7 @@ index b9a81c54..c8b76d9a 100644
 +    auto absolute_point = [this](const Point3 &p) {
 +        Vec3d q = this->point_to_gcode(p);
 +        q.z() += m_config.z_offset.value;
-+        return Vec3d(GCodeFormatter::quantize_xyzf(q.x()), GCodeFormatter::quantize_xyzf(q.y()), GCodeFormatter::quantize_xyzf(q.z()));
++        return Vec3d(GCodeFormatter::quantize_xyz(q.x(), m_writer.config.high_precision_gcode.value), GCodeFormatter::quantize_xyz(q.y(), m_writer.config.high_precision_gcode.value), GCodeFormatter::quantize_xyz(q.z(), m_writer.config.high_precision_gcode.value));
 +    };
 +    auto check_nonplanar_step = [this, &path](const Vec3d &from, const Vec3d &to) {
 +        if (!path.nonplanar_source)
@@ -1043,14 +1070,14 @@ index b9a81c54..c8b76d9a 100644
      const ExtrusionPathSloped* sloped = dynamic_cast<const ExtrusionPathSloped*>(&path);
  
      const auto get_sloped_z = [&sloped, this](double z_ratio) {
-@@ -6365,12 +6884,16 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+@@ -9383,13 +9900,16 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
      // path is 2D. But in slope lift case, lift z is done in travel_to function.
      // Add m_need_change_layer_lift_z when change_layer in case of no lift if m_last_pos is equal to path.first_point() by chance
      Point first_point = path.first_point();
--    if (!m_last_pos_defined || m_last_pos.to_point() != first_point || m_need_change_layer_lift_z || slope_need_z_travel) {
 +    const double absolute_first_z = z_absolute ? absolute_point(path.polyline.points.front()).z() : 0.;
-+    if (!m_last_pos_defined || m_last_pos.to_point() != first_point || m_need_change_layer_lift_z || slope_need_z_travel ||
-+        (z_absolute && std::abs(m_writer.get_position().z() - absolute_first_z) > 0.0005)) {
+     if (!m_last_pos_defined || m_last_pos.to_point() != first_point || m_need_change_layer_lift_z ||
+-        slope_need_z_travel) {
++        slope_need_z_travel || (z_absolute && std::abs(m_writer.get_position().z() - absolute_first_z) > 0.0005)) {
          const bool _last_pos_undefined = !m_last_pos_defined;
  
          double z = DBL_MAX;
@@ -1061,8 +1088,8 @@ index b9a81c54..c8b76d9a 100644
          } else if (path.z_contoured && !path.polyline.lines().empty()) {
              z = unscale_(path.polyline.lines().begin()->a.z()) + m_nominal_z;
          }
-@@ -6378,7 +6901,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
-         gcode += this->travel_to(first_point, path.role(), "move to first " + description + " point", z);
+@@ -9400,7 +9920,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+         m_belt_travel_target = nullptr;
  
          // Orca: ensure Z matches planned layer height
 -        if (!slope_need_z_travel && (_last_pos_undefined || m_need_change_layer_lift_z)) {
@@ -1070,60 +1097,58 @@ index b9a81c54..c8b76d9a 100644
              const std::string z_sync_comment = _last_pos_undefined ?
                  "ensure Z matches planned layer height" : ""; // no comment for normal layer-Z lift
              gcode += this->writer().travel_to_z(m_nominal_z, z_sync_comment, true);
-@@ -6393,7 +6916,11 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+@@ -9416,7 +9936,11 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
              gcode += m_writer.travel_to_z(first_z, "set Z for contouring", true);
          }
      }
 -    if (!path.z_contoured && sloped == nullptr) {
 +    if (z_absolute) {
 +        // The travel ended with a vertical descent onto the first point.
-+        if (GCodeFormatter::quantize_xyzf(m_writer.get_position().z()) != GCodeFormatter::quantize_xyzf(absolute_first_z))
++        if (GCodeFormatter::quantize_xyz(m_writer.get_position().z(), m_writer.config.high_precision_gcode.value) != GCodeFormatter::quantize_xyz(absolute_first_z, m_writer.config.high_precision_gcode.value))
 +            gcode += m_writer.travel_to_z(absolute_first_z, "set Z for nonplanar extrusion", true);
 +    } else if (!path.z_contoured && sloped == nullptr) {
          double current_z = m_writer.get_position().z();
-         if (GCodeFormatter::quantize_xyzf(current_z) != GCodeFormatter::quantize_xyzf(m_nominal_z)) {
-             gcode += this->writer().travel_to_z(m_nominal_z, "reset Z after contouring", true);
-@@ -6471,7 +6998,10 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+         if (GCodeFormatter::quantize_xyz(current_z, m_config.high_precision_gcode.value) !=
+             GCodeFormatter::quantize_xyz(m_nominal_z, m_config.high_precision_gcode.value)) {
+@@ -9503,7 +10027,10 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
      _mm3_per_mm *= filament_flow_ratio;
  
      if (path.role() == erTopSolidInfill) {
--        _mm3_per_mm *= m_config.top_solid_infill_flow_ratio;
+-        _mm3_per_mm *= NOZZLE_CONFIG(top_solid_infill_flow_ratio);
 +        // Top surface lines of the nonplanar top shell may use their own ratio.
 +        const bool nonplanar_top = path.nonplanar_source && path.distance_to_top >= 0.f && path.distance_to_top < 1e-4f;
 +        _mm3_per_mm *= nonplanar_top && m_config.set_nonplanar_top_surface_flow_ratio.value ?
-+            m_config.nonplanar_top_surface_flow_ratio.value : m_config.top_solid_infill_flow_ratio.value;
++            m_config.nonplanar_top_surface_flow_ratio.value : NOZZLE_CONFIG(top_solid_infill_flow_ratio);
      } else if (path.role() == erBottomSurface) {
          _mm3_per_mm *= m_config.bottom_solid_infill_flow_ratio;
      } else if (path.role() == erInternalBridgeInfill) {
-@@ -6560,6 +7090,12 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+@@ -9600,6 +10127,12 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
  
      if (speed == 0)
          speed = filament_max_volumetric_speed / _mm3_per_mm;
-+
 +    // Nonplanar: top surfaces of an object with nonplanar layers are printed at
 +    // most at this speed (smoother nonplanar tops, user decision 2026-10-31).
 +    constexpr double nonplanar_max_top_surface_speed = 50.;
 +    if (path.role() == erTopSolidInfill && m_config.use_nonplanar_layers.value)
 +        speed = std::min(speed, nonplanar_max_top_surface_speed);
-     
-     const auto _layer = layer_id();
-     if (this->on_first_layer() || object_layer_over_raft()) {
-@@ -6654,7 +7190,9 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
-     bool variable_speed = false;
-     std::vector<ProcessedPoint> new_points {};
++
+     // Use the belt-aware effective layer index when on a belt printer so
+     // the speed fade tracks perpendicular distance from the plane on
+     // belt printers; otherwise this falls back to the slicing layer id.
+@@ -9718,7 +10251,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+     const bool need_overhang_detection = NOZZLE_CONFIG(enable_overhang_speed) ||
+         (FILAMENT_CONFIG(enable_overhang_bridge_fan) && m_enable_cooling_markers);
  
--    if (m_config.enable_overhang_speed && !this->on_first_layer() && !object_layer_over_raft() &&
-+    // Conformal paths keep their projected heights: the overhang estimator
-+    // rebuilds the points in 2D and would print them flat at the layer height.
-+    if (m_config.enable_overhang_speed && !this->on_first_layer() && !object_layer_over_raft() && !path.nonplanar_source &&
+-    if (need_overhang_detection && !path_on_first_layer && !object_layer_over_raft() &&
++    if (need_overhang_detection && !path_on_first_layer && !object_layer_over_raft() && !path.nonplanar_source &&
          (is_bridge(path.role()) || is_perimeter(path.role()))) {
              bool is_external = is_external_perimeter(path.role());
-             double ref_speed   = is_external ? m_config.get_abs_value("outer_wall_speed") : m_config.get_abs_value("inner_wall_speed");
-@@ -6989,7 +7527,21 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+             double ref_speed   = is_external ? NOZZLE_CONFIG(outer_wall_speed) : NOZZLE_CONFIG(inner_wall_speed);
+@@ -10080,7 +10613,21 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
              }
              // BBS: use G1 if not enable arc fitting or has no arc fitting result or in spiral_mode mode or we are doing sloped extrusion
              // Attention: G2 and G3 is not supported in spiral_mode mode
--            if (!m_config.enable_arc_fitting || path.polyline.fitting_result.empty() || m_config.spiral_mode || sloped != nullptr || path.z_contoured) {
+-            if (m_config.enable_arc_fitting.value == ArcFittingMode::Disabled || path.polyline.fitting_result.empty() || m_config.spiral_mode || sloped != nullptr || path.z_contoured || this->should_disable_arc_fitting()) {
 +            if (z_absolute) {
 +                // Nonplanar: absolute heights, extrusion per quantized 3D length,
 +                // slope check per emitted move (as in PrusaSlicer Nonplanar).
@@ -1138,11 +1163,11 @@ index b9a81c54..c8b76d9a 100644
 +                                                     GCodeWriter::full_gcode_comment ? description : "", path.is_force_no_extrusion());
 +                    prev3 = p3;
 +                }
-+            } else if (!m_config.enable_arc_fitting || path.polyline.fitting_result.empty() || m_config.spiral_mode || sloped != nullptr || path.z_contoured) {
++            } else if (m_config.enable_arc_fitting.value == ArcFittingMode::Disabled || path.polyline.fitting_result.empty() || m_config.spiral_mode || sloped != nullptr || path.z_contoured || this->should_disable_arc_fitting()) {
                  double path_length = 0.;
                  double total_length = sloped == nullptr ? 0. : path.polyline.length() * SCALING_FACTOR;
                  double saved_z      = m_writer.get_position().z();
-@@ -7256,6 +7808,19 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+@@ -10357,6 +10904,19 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
        m_last_notgapfill_extrusion_role = path.role();
      }
  
@@ -1162,7 +1187,7 @@ index b9a81c54..c8b76d9a 100644
      this->set_last_pos(path.last_point());
      return gcode;
  }
-@@ -7357,6 +7922,25 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10474,6 +11034,25 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
      // check whether a straight travel move would need retraction
      LiftType lift_type = LiftType::SpiralLift;
      bool needs_retraction = this->needs_retraction(travel, role, lift_type);
@@ -1188,7 +1213,7 @@ index b9a81c54..c8b76d9a 100644
      // check whether wipe could be disabled without causing visible stringing
      bool could_be_wipe_disabled       = false;
      // Save state of use_external_mp_once for the case that will be needed to call twice m_avoid_crossing_perimeters.travel_to.
-@@ -7415,7 +7999,8 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10590,7 +11169,8 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
  
      // if a retraction would be needed, try to use reduce_crossing_wall to plan a
      // multi-hop travel path inside the configuration space
@@ -1196,9 +1221,9 @@ index b9a81c54..c8b76d9a 100644
 +    // A nonplanar continuation stays a straight move at its height.
 +    if (m_config.reduce_crossing_wall && ! nonplanar_continuation
          && !m_avoid_crossing_perimeters.disabled_once()
+         && m_layer != nullptr   // A brim apron layer has no Layer to avoid crossing
          && m_writer.is_current_position_clear())
-         //BBS: don't generate detour travel paths when current position is unclea
-@@ -7467,7 +8052,26 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10658,7 +11238,26 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
      m_writer.add_object_change_labels(gcode);
  
      // use G1 because we rely on paths being straight (G0 may make round paths)
@@ -1226,7 +1251,7 @@ index b9a81c54..c8b76d9a 100644
          // Orca: use `travel_to_xyz` to ensure we start at the correct z, in case we moved z in custom/filament change gcode
          if (false/*m_spiral_vase*/) {
              // No lazy z lift for spiral vase mode
-@@ -7505,10 +8109,22 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10712,10 +11311,22 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
          }
          this->set_last_pos(travel.points.back());
      }
@@ -1249,7 +1274,7 @@ index b9a81c54..c8b76d9a 100644
  //BBS
  LiftType GCode::to_lift_type(ZHopType z_hop_types) {
      switch (z_hop_types)
-@@ -7653,9 +8269,33 @@ std::string GCode::retract(bool toolchange, bool is_last_retraction, LiftType li
+@@ -10860,9 +11471,33 @@ std::string GCode::retract(bool toolchange, bool is_last_retraction, LiftType li
  {
      std::string gcode;
  
@@ -1284,26 +1309,18 @@ index b9a81c54..c8b76d9a 100644
      if (FILAMENT_CONFIG(wipe) && m_wipe.has_path() && scale_(FILAMENT_CONFIG(wipe_distance)) > SCALED_EPSILON) {
          Wipe::RetractionValues wipeRetractions = m_wipe.calculateWipeRetractionLengths(*this, toolchange);
 diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
-index 176af4c5..435baf38 100644
+index 6bfdfd31..8bf70692 100644
 --- a/src/libslic3r/GCode.hpp
 +++ b/src/libslic3r/GCode.hpp
-@@ -5,6 +5,7 @@
- #include "ExPolygon.hpp"
+@@ -9,6 +9,7 @@
  #include "GCodeWriter.hpp"
+ #include "GCode/BeltKinematics.hpp"
  #include "Layer.hpp"
 +#include "NonplanarSchedule.hpp"
  #include "Point.hpp"
  #include "PlaceholderParser.hpp"
  #include "PrintConfig.hpp"
-@@ -31,6 +32,7 @@
- 
- #include <memory>
- #include <map>
-+#include <unordered_map>
- #include <set>
- #include <string>
- #include <cfloat>
-@@ -250,6 +252,9 @@ public:
+@@ -311,6 +312,9 @@ public:
      void            apply_print_config(const PrintConfig &print_config);
  
      std::string     travel_to(const Point& point, ExtrusionRole role, std::string comment, double z = DBL_MAX);
@@ -1312,11 +1329,11 @@ index 176af4c5..435baf38 100644
 +    bool            needs_zmove(const Polyline &travel, double target_z);
      bool            needs_retraction(const Polyline& travel, ExtrusionRole role, LiftType& lift_type);
      std::string     retract(bool toolchange = false, bool is_last_retraction = false, LiftType lift_type = LiftType::NormalLift, bool apply_instantly = false, ExtrusionRole role = erNone);
-     std::string     unretract() { return m_writer.unlift() + m_writer.unretract(); }
-@@ -607,6 +612,57 @@ private:
-     Point3                              m_last_pos;
-     bool                                m_last_pos_defined;
- 
+     // extra_retract forwards a PETG pre-extrusion over-extrusion; default 0 -> identical to the plain deretract.
+@@ -882,6 +886,56 @@ protected:
+     std::optional<ToolchangePositionState> capture_toolchange_position();
+     void synchronize_toolchange_position(const ToolchangePositionState &before,
+                                          const std::string             &emitted_gcode);
 +    // ---- Nonplanar top shells (ported from PrusaSlicer Nonplanar) ----
 +    // Deposited heights for the lift of nonplanar travels (only as high as
 +    // the measured hotend needs above the material along the travel).
@@ -1367,15 +1384,14 @@ index 176af4c5..435baf38 100644
 +    std::string                         emit_deferred_material(int slot, unsigned int extruder_id);
 +    // Emit the deferred slots that belong after this object layer.
 +    std::string                         emit_deferred_after_layer(const PrintObject &print_object, unsigned int extruder_id);
-+
+ 
      std::unique_ptr<CoolingBuffer>      m_cooling_buffer;
      std::unique_ptr<SpiralVase>         m_spiral_vase;
- 
 diff --git a/src/libslic3r/GCodeWriter.hpp b/src/libslic3r/GCodeWriter.hpp
-index 10e52a1c..4ba68622 100644
+index fbeb635f..d22c1687 100644
 --- a/src/libslic3r/GCodeWriter.hpp
 +++ b/src/libslic3r/GCodeWriter.hpp
-@@ -88,6 +88,9 @@ public:
+@@ -124,6 +124,9 @@ public:
      std::string eager_lift(const LiftType type);
      // record a lift request, do realy lift in next travel
      std::string lazy_lift(LiftType lift_type = LiftType::NormalLift, bool spiral_vase = false);
@@ -1386,10 +1402,10 @@ index 10e52a1c..4ba68622 100644
      const Vec3d& get_position() const { return m_pos; }
      Vec3d&       get_position() { return m_pos; }
 diff --git a/src/libslic3r/Geometry.hpp b/src/libslic3r/Geometry.hpp
-index e610a9ed..6ad7ab64 100644
+index cb148e59..60a07844 100644
 --- a/src/libslic3r/Geometry.hpp
 +++ b/src/libslic3r/Geometry.hpp
-@@ -564,6 +564,11 @@ Transformation generate_transform(const Vec3d &x_dir, const Vec3d &y_dir, const
+@@ -575,6 +575,11 @@ Transformation generate_transform(const Vec3d &x_dir, const Vec3d &y_dir, const
   */
  bool is_point_inside_polygon_corner(const Point &a, const Point &b, const Point &c, const Point &query_point);
  
@@ -1402,10 +1418,10 @@ index e610a9ed..6ad7ab64 100644
  
  #endif
 diff --git a/src/libslic3r/Layer.cpp b/src/libslic3r/Layer.cpp
-index 5bdc156d..0ba5b8a3 100644
+index 849b57e4..53089e0b 100644
 --- a/src/libslic3r/Layer.cpp
 +++ b/src/libslic3r/Layer.cpp
-@@ -451,6 +451,72 @@ size_t Layer::get_extruder_id(unsigned int filament_id) const
+@@ -490,6 +490,72 @@ size_t Layer::get_extruder_id(unsigned int filament_id) const
      return m_object->print()->get_extruder_id(filament_id);
  }
  
@@ -1479,18 +1495,19 @@ index 5bdc156d..0ba5b8a3 100644
  {
      BoundingBox bbox;
 diff --git a/src/libslic3r/Layer.hpp b/src/libslic3r/Layer.hpp
-index cb2e6c7c..c5b65455 100644
+index d691a1da..a669c506 100644
 --- a/src/libslic3r/Layer.hpp
 +++ b/src/libslic3r/Layer.hpp
-@@ -6,6 +6,7 @@
- #include "Flow.hpp"
- #include "SurfaceCollection.hpp"
- #include "ExtrusionEntityCollection.hpp"
+@@ -19,6 +19,8 @@
+ namespace Slic3r { class ExtrusionLoop; }
+ namespace Slic3r { class ExtrusionMultiPath; }
+ namespace Slic3r { class ExtrusionPath; }
 +#include "NonplanarSurface.hpp"
- #include "BoundingBox.hpp"
++#include "BoundingBox.hpp"
  namespace Slic3r {
  
-@@ -30,6 +31,9 @@ namespace sla {
+ class ExPolygon;
+@@ -44,6 +46,9 @@ namespace sla {
      class IndexedMesh;
  };
  
@@ -1500,7 +1517,7 @@ index cb2e6c7c..c5b65455 100644
  class LayerRegion
  {
  public:
-@@ -83,6 +87,26 @@ public:
+@@ -97,6 +102,26 @@ public:
      void    prepare_fill_surfaces();
      //BBS
      void    make_perimeters(const SurfaceCollection &slices, const LayerRegionPtrs &compatible_regions, SurfaceCollection* fill_surfaces, ExPolygons* fill_no_overlap);
@@ -1527,7 +1544,7 @@ index cb2e6c7c..c5b65455 100644
      void    process_external_surfaces(const Layer *lower_layer, const Polygons *lower_layer_covered);
      double  infill_area_threshold() const;
      // Trim surfaces by trimming polygons. Used by the elephant foot compensation at the 1st layer.
-@@ -118,6 +142,10 @@ protected:
+@@ -132,6 +157,10 @@ protected:
  private:
      Layer             *m_layer;
      const PrintRegion *m_region;
@@ -1538,10 +1555,10 @@ index cb2e6c7c..c5b65455 100644
  };
  
  class Layer
-@@ -156,6 +184,12 @@ public:
-     ExPolygons 				 lslices;
-     ExPolygons 				 lslices_extrudable;  // BBS: the extrudable part of lslices used for tree support
-     std::vector<BoundingBox> lslices_bboxes;
+@@ -174,6 +203,12 @@ public:
+     // island, the 3D connected body (across all layers) it belongs to, indexing
+     // PrintObject::separated_body_bboxes(). Populated by PrintObject::prepare_infill() only when needed.
+     std::vector<size_t>      lslices_separated_component_ids;
 +    // Nonplanar: the layer's object geometry before conformal shell strips were
 +    // moved to their home layers (PrintObject::detect_nonplanar_surfaces), per
 +    // region and merged.  Support generation works on it, so that it sees the
@@ -1552,11 +1569,11 @@ index cb2e6c7c..c5b65455 100644
      // BBS
      ExPolygons              loverhangs;
 diff --git a/src/libslic3r/LayerRegion.cpp b/src/libslic3r/LayerRegion.cpp
-index 22e0a268..6e63c076 100644
+index 74ef2b74..0ab6ce23 100644
 --- a/src/libslic3r/LayerRegion.cpp
 +++ b/src/libslic3r/LayerRegion.cpp
-@@ -12,12 +12,81 @@
- 
+@@ -34,6 +34,8 @@
+ #include <cassert>
  #include <string>
  #include <map>
 +#include <unordered_map>
@@ -1564,6 +1581,7 @@ index 22e0a268..6e63c076 100644
  
  #include <boost/log/trivial.hpp>
  #include <boost/algorithm/clamp.hpp>
+@@ -45,6 +47,73 @@
  
  namespace Slic3r {
  
@@ -1637,7 +1655,7 @@ index 22e0a268..6e63c076 100644
  Flow LayerRegion::flow(FlowRole role) const
  {
      return this->flow(role, m_layer->height);
-@@ -66,10 +135,13 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
+@@ -93,10 +162,13 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
      // in place. However we're now only using its boundaries (which are invariant)
      // so we're safe. This guarantees idempotence of prepare_infill() also in case
      // that combine_infill() turns some fill_surface into VOID surfaces.
@@ -1652,10 +1670,10 @@ index 22e0a268..6e63c076 100644
 +            by_surface[size_t(surface.surface_type)].emplace_back(&surface);
      // Trim surfaces by the fill_boundaries.
      this->fill_surfaces.surfaces.clear();
-     for (size_t surface_type = 0; surface_type < size_t(stCount); ++ surface_type) {
-@@ -77,15 +149,76 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
+     const Polygons fill_boundaries = to_polygons(this->fill_expolygons);
+@@ -105,15 +177,76 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
          if (! this_surfaces.empty())
-             this->fill_surfaces.append(intersection_ex(this_surfaces, this->fill_expolygons), SurfaceType(surface_type));
+             this->fill_surfaces.append(intersection_ex_by_piece(to_expolygons(this_surfaces), fill_boundaries), SurfaceType(surface_type));
      }
 +    for (const Surface &surface : this->slices.surfaces)
 +        if (surface.is_nonplanar())
@@ -1731,16 +1749,10 @@ index 22e0a268..6e63c076 100644
      const PrintObjectConfig& object_config = this->layer()->object()->config();
      // This needs to be in sync with PrintObject::_slice() slicing_mode_normal_below_layer!
      bool spiral_mode = print_config.spiral_mode &&
-@@ -120,14 +253,16 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
+@@ -148,11 +281,11 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
          fill_no_overlap
      );
      
--    if (this->layer()->lower_layer != nullptr)
-+    // Nonplanar shells do not rest on the planar layers next to their home
-+    // layer: neither overhang nor top-surface detection against them.
-+    if (planar_neighbours && this->layer()->lower_layer != nullptr)
-         // Cummulative sum of polygons over all the regions.
-         g.lower_slices = &this->layer()->lower_layer->lslices;
 -    if (this->layer()->upper_layer != NULL)
 +    if (planar_neighbours && this->layer()->upper_layer != NULL)
          g.upper_slices = &this->layer()->upper_layer->lslices;
@@ -1751,7 +1763,19 @@ index 22e0a268..6e63c076 100644
          g.upper_slices_same_region = &this->layer()->upper_layer->get_region(region_id)->slices;
  
      g.layer_id              = (int)this->layer()->id();
-@@ -517,6 +652,19 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
+@@ -161,8 +294,10 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
+     g.solid_infill_flow     = this->flow(frSolidInfill);
+ 
+     // Cumulative sum of polygons over all the regions, less what the lower layer could not print.
++    // Nonplanar shells do not rest on the planar layers next to their home
++    // layer: neither overhang nor top-surface detection against them.
+     ExPolygons lower_slices;
+-    if (this->layer()->lower_layer != nullptr) {
++    if (planar_neighbours && this->layer()->lower_layer != nullptr) {
+         lower_slices   = g.printable_slices(this->layer()->lower_layer->lslices);
+         g.lower_slices = &lower_slices;
+     }
+@@ -547,6 +682,19 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
      // Radius (with added epsilon) to absorb empty regions emering from regularization of ensuring, viz  const float narrow_ensure_vertical_wall_thickness_region_radius = 0.5f * 0.65f * min_perimeter_infill_spacing;
      const float closing_radius = 0.55f * 0.65f * 1.05f * this->flow(frSolidInfill).scaled_spacing();
  
@@ -1771,7 +1795,7 @@ index 22e0a268..6e63c076 100644
      // Expand the top / bottom / bridge surfaces into the shell thickness solid infills.
      double     layer_thickness;
      ExPolygons shells = union_ex(fill_surfaces_extract_expolygons(this->fill_surfaces.surfaces, { stInternalSolid }, layer_thickness));
-@@ -602,7 +750,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
+@@ -632,7 +780,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
      unsigned zones_expolygons_count = 0;
      for (const ExpansionZone& zone : expansion_zones)
          zones_expolygons_count += zone.expolygons.size();
@@ -1780,7 +1804,7 @@ index 22e0a268..6e63c076 100644
      {
          Surface solid_templ(stInternalSolid, {});
          solid_templ.thickness = layer_thickness;
-@@ -616,6 +764,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
+@@ -646,6 +794,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
      this->fill_surfaces.append(std::move(bridges.surfaces));
      this->fill_surfaces.append(std::move(bottoms));
      this->fill_surfaces.append(std::move(tops));
@@ -1788,8 +1812,8 @@ index 22e0a268..6e63c076 100644
  
  #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
      export_region_fill_surfaces_to_svg_debug("4_process_external_surfaces-final");
-@@ -1126,5 +1275,318 @@ void LayerRegion::simplify_loop(ExtrusionLoop* loop)
-     }
+@@ -1125,5 +1274,318 @@ void LayerRegion::simplify_loop(ExtrusionLoop* loop)
+         this->simplify_path(&path);
  }
  
 +
@@ -2233,10 +2257,10 @@ index 00000000..c38d5add
 \ No newline at end of file
 diff --git a/src/libslic3r/NonplanarSchedule.cpp b/src/libslic3r/NonplanarSchedule.cpp
 new file mode 100644
-index 00000000..51cf2535
+index 00000000..23c56401
 --- /dev/null
 +++ b/src/libslic3r/NonplanarSchedule.cpp
-@@ -0,0 +1,1219 @@
+@@ -0,0 +1,1256 @@
 +#include "NonplanarSchedule.hpp"
 +
 +#include "ClipperUtils.hpp"
@@ -2248,6 +2272,9 @@ index 00000000..51cf2535
 +#include "Print.hpp"
 +
 +#include <boost/log/trivial.hpp>
++
++#include <oneapi/tbb/blocked_range.h>
++#include <oneapi/tbb/parallel_for.h>
 +
 +#include <algorithm>
 +#include <cmath>
@@ -2684,8 +2711,6 @@ index 00000000..51cf2535
 +                found(r2);
 +        });
 +    };
-+    // Units already known to follow the unit being collected (by unit index).
-+    std::vector<int> collected_for;
 +    // Coarse cells grouped by unit (rebuilt per attempt): the highest material
 +    // of a group decides whether its samples can obstruct a toolhead box at all,
 +    // and a unit already collected is skipped as a whole.
@@ -2694,7 +2719,8 @@ index 00000000..51cf2535
 +    std::vector<int> cell_samples;
 +    // Units under the toolhead boxes at sample t that follow unit u (exact:
 +    // blocks() decides per sample; the rings are visited separately).
-+    auto collect_box_dependents = [&](int t, int u, std::vector<int> &out, const std::vector<char> *only = nullptr) {
++    auto collect_box_dependents = [&](int t, int u, std::vector<int> &out, const std::vector<char> *only,
++                                      std::vector<int> &mark) {
 +        if (model.boxes.empty())
 +            return;
 +        const Sample &s0 = all[size_t(t)];
@@ -2712,7 +2738,7 @@ index 00000000..51cf2535
 +                if (key < 0 || cell_groups[size_t(key)].empty() || coarse_zmax[size_t(key)] <= lowest_floor)
 +                    continue;
 +                for (const CellGroup &g : cell_groups[size_t(key)]) {
-+                    if (g.unit == u || collected_for[size_t(g.unit)] == u || g.zmax <= lowest_floor ||
++                    if (g.unit == u || mark[size_t(g.unit)] == u || g.zmax <= lowest_floor ||
 +                        (only != nullptr && ! (*only)[size_t(g.unit)]))
 +                        continue;
 +                    bool covered = false;
@@ -2729,7 +2755,7 @@ index 00000000..51cf2535
 +                        continue;
 +                    for (int k = g.begin; k < g.end && all[size_t(cell_samples[size_t(k)])].z > s0.z + block_dz_min; ++ k)
 +                        if (cell_samples[size_t(k)] != t && blocks(all[size_t(cell_samples[size_t(k)])], s0)) {
-+                            collected_for[size_t(g.unit)] = u;
++                            mark[size_t(g.unit)] = u;
 +                            out.push_back(g.unit);
 +                            break;
 +                        }
@@ -2861,7 +2887,6 @@ index 00000000..51cf2535
 +            }
 +            dependents.assign(size_t(next), {});
 +            dependents_known.assign(size_t(next), 0);
-+            collected_for.assign(size_t(next), -1);
 +            for (std::vector<CellGroup> &groups : cell_groups)
 +                groups.clear();
 +            {
@@ -2917,15 +2942,15 @@ index 00000000..51cf2535
 +        // tool at u's samples, and material resting on them.
 +        // Fresh: every unit; pending: only the changed units (the others are
 +        // carried over).  Exact: the same existence test as a fresh list.
-+        auto collect_dependents = [&](int u, bool only_changed, std::vector<int> &out) {
++        auto collect_dependents = [&](int u, bool only_changed, std::vector<int> &out, std::vector<int> &mark) {
 +            // A unit found once is not tested again for further samples
-+            // (collected_for holds the collecting unit, reset per attempt).
++            // (mark holds the collecting unit, one buffer per collection).
 +            for (int t : members[size_t(u)]) {
 +                visit_followers(t,
-+                    [&](int m) { const int v = unit_of[size_t(m)]; return v != u && collected_for[size_t(v)] != u && (! only_changed || changed[size_t(v)]); },
-+                    [&](int m) { const int v = unit_of[size_t(m)]; if (collected_for[size_t(v)] != u) { collected_for[size_t(v)] = u; out.push_back(v); } },
++                    [&](int m) { const int v = unit_of[size_t(m)]; return v != u && mark[size_t(v)] != u && (! only_changed || changed[size_t(v)]); },
++                    [&](int m) { const int v = unit_of[size_t(m)]; if (mark[size_t(v)] != u) { mark[size_t(v)] = u; out.push_back(v); } },
 +                    false);
-+                collect_box_dependents(t, u, out, only_changed ? &changed : nullptr);
++                collect_box_dependents(t, u, out, only_changed ? &changed : nullptr, mark);
 +            }
 +        };
 +        auto dependents_of = [&](int u) -> const std::vector<int>& {
@@ -2933,22 +2958,23 @@ index 00000000..51cf2535
 +                std::vector<int> &list = raw[size_t(u)];
 +                const bool carried = raw_known[size_t(u)];
 +                if (! carried) {
-+                    collect_dependents(u, false, list);
++                    std::vector<int> mark(members.size(), -1);
++                    collect_dependents(u, false, list, mark);
 +                    std::sort(list.begin(), list.end());
 +                    raw_known[size_t(u)] = 1;
 +                } else if (pending[size_t(u)]) {
++                    // The carried entries count as already collected.
++                    std::vector<int> mark(members.size(), -1);
 +                    for (int v : list)
-+                        collected_for[size_t(v)] = u;
-+                    collect_dependents(u, true, list);
++                        mark[size_t(v)] = u;
++                    collect_dependents(u, true, list, mark);
 +                    std::sort(list.begin(), list.end());
 +                    pending[size_t(u)] = 0;
 +                }
 +                if (carried && verify_dependents) {
-+                    std::vector<int> saved = collected_for, fresh;
-+                    std::fill(collected_for.begin(), collected_for.end(), -1);
-+                    collect_dependents(u, false, fresh);
++                    std::vector<int> fresh, mark(members.size(), -1);
++                    collect_dependents(u, false, fresh, mark);
 +                    std::sort(fresh.begin(), fresh.end());
-+                    collected_for = std::move(saved);
 +                    if (fresh != list)
 +                        throw Slic3r::RuntimeError("Nonplanar deposition order: carried dependents differ from a fresh computation (attempt " +
 +                                                   std::to_string(attempt + 1) + ", unit " + std::to_string(u) + ")");
@@ -3045,6 +3071,41 @@ index 00000000..51cf2535
 +                conflicts.emplace_back(describe(all[size_t(conflict_b)], "planar material") + " and " +
 +                    describe(all[size_t(conflict_a)], "top shell") + " strictly obstruct each other (early check)");
 +                break;
++            }
++        }
++
++        // Compute the dependents of every unit up front: each collection uses its
++        // own marker buffer, so the units are independent and the walk below only
++        // reads the lists.  (On attempts after a refinement the carried lists are
++        // used instead; see dependents_of.)
++        if (attempt == 0) {
++            tbb::parallel_for(tbb::blocked_range<int>(0, int(members.size())), [&](const tbb::blocked_range<int> &range) {
++                std::vector<int> mark(members.size(), -1);
++                for (int u = range.begin(); u < range.end(); ++ u) {
++                    if ((u & 31) == 0)
++                        throw_if_canceled();
++                    std::vector<int> list;
++                    collect_dependents(u, false, list, mark);
++                    std::sort(list.begin(), list.end());
++                    raw[size_t(u)]      = std::move(list);
++                    raw_known[size_t(u)] = 1;
++                    std::fill(mark.begin(), mark.end(), -1);
++                }
++            });
++            // NONPLANAR_PLAN_VERIFY=1: the parallel lists must equal a fresh
++            // sequential computation of the same unit.
++            if (verify_dependents) {
++                size_t bad = 0;
++                for (int u = 0; u < int(members.size()); ++ u) {
++                    std::vector<int> fresh, mark(members.size(), -1);
++                    collect_dependents(u, false, fresh, mark);
++                    std::sort(fresh.begin(), fresh.end());
++                    if (fresh != raw[size_t(u)])
++                        ++ bad;
++                }
++                if (bad != 0)
++                    throw Slic3r::RuntimeError("Nonplanar deposition order: parallel dependents differ from a sequential computation (" +
++                                               std::to_string(bad) + " units)");
 +            }
 +        }
 +
@@ -3628,14 +3689,16 @@ index 00000000..5071ff1f
 +#endif // slic3r_NonplanarSchedule_hpp_
 diff --git a/src/libslic3r/NonplanarSurface.cpp b/src/libslic3r/NonplanarSurface.cpp
 new file mode 100644
-index 00000000..03ddaf8f
+index 00000000..589b292b
 --- /dev/null
 +++ b/src/libslic3r/NonplanarSurface.cpp
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,284 @@
 +#include "NonplanarSurface.hpp"
 +#include "Exception.hpp"
 +
++#include <algorithm>
 +#include <cstdio>
++#include <limits>
 +#include <boost/log/trivial.hpp>
 +
 +namespace Slic3r {
@@ -3859,9 +3922,17 @@ index 00000000..03ddaf8f
 +ExPolygons
 +NonplanarSurface::horizontal_projection() const
 +{
++    return this->horizontal_projection_above(std::numeric_limits<double>::lowest());
++}
++
++ExPolygons
++NonplanarSurface::horizontal_projection_above(double min_z) const
++{
 +    Polygons pp;
 +    pp.reserve(this->mesh.size());
 +    for(auto& facet : this->mesh) {
++        if (std::min({ facet.second.vertex[0].z, facet.second.vertex[1].z, facet.second.vertex[2].z }) < min_z)
++            continue;
 +        Polygon p;
 +        p.points.resize(3);
 +        p.points[0] = Point(scale_(facet.second.vertex[0].x), scale_(facet.second.vertex[0].y));
@@ -3908,10 +3979,10 @@ index 00000000..03ddaf8f
 +}
 diff --git a/src/libslic3r/NonplanarSurface.hpp b/src/libslic3r/NonplanarSurface.hpp
 new file mode 100644
-index 00000000..ef21d42a
+index 00000000..70f3ec7b
 --- /dev/null
 +++ b/src/libslic3r/NonplanarSurface.hpp
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,69 @@
 +#ifndef slic3r_NonplanarSurface_hpp_
 +#define slic3r_NonplanarSurface_hpp_
 +
@@ -3962,6 +4033,8 @@ index 00000000..ef21d42a
 +    void check_printable_surfaces(float max_angle);
 +    bool check_surface_area();
 +    ExPolygons horizontal_projection() const;
++    // Only the facets whose lowest vertex is at least min_z.
++    ExPolygons horizontal_projection_above(double min_z) const;
 +
 +};
 +
@@ -3980,10 +4053,10 @@ index 00000000..ef21d42a
 +
 +#endif
 diff --git a/src/libslic3r/Preset.cpp b/src/libslic3r/Preset.cpp
-index 98549d5f..1b415732 100644
+index 7a532ff4..32593d2c 100644
 --- a/src/libslic3r/Preset.cpp
 +++ b/src/libslic3r/Preset.cpp
-@@ -1183,7 +1183,7 @@ static std::vector<std::string> s_Preset_print_options{
+@@ -1382,7 +1382,7 @@ static std::vector<std::string> s_Preset_print_options{
      "overhang_4_4_speed",
      "initial_layer_infill_speed",
      "only_one_wall_top",
@@ -3992,10 +4065,10 @@ index 98549d5f..1b415732 100644
      "wall_generator",
      "wall_transition_length",
      "wall_transition_filter_deviation",
-@@ -1298,6 +1298,10 @@ static std::vector<std::string> s_Preset_print_options{
-     "interlocking_boundary_avoidance",
-     "interlocking_beam_width",
-     "calib_flowrate_topinfill_special_order",
+@@ -1513,6 +1513,10 @@ static std::vector<std::string> s_Preset_print_options{
+     // IDEX/IQEX parallel print mode (per-print selection)
+     "imex_parallel_mode",
+     "imex_head_filament_map",
 +    // Nonplanar top shells
 +    "use_nonplanar_layers", "nonplanar_layers_angle", "nonplanar_layers_height",
 +    "set_nonplanar_top_surface_flow_ratio", "nonplanar_top_surface_flow_ratio",
@@ -4004,18 +4077,18 @@ index 98549d5f..1b415732 100644
      "zaa_enabled",
      "zaa_minimize_perimeter_height",
 diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
-index c69c5b65..830083bf 100644
+index 76c1ae7a..1b1cf8f5 100644
 --- a/src/libslic3r/Print.hpp
 +++ b/src/libslic3r/Print.hpp
-@@ -17,6 +17,7 @@
- #include "GCode/ThumbnailData.hpp"
- #include "GCode/GCodeProcessor.hpp"
- #include "MultiMaterialSegmentation.hpp"
+@@ -32,6 +32,7 @@
+ #include "BeltTransform.hpp"
+ #include "ObjectID.hpp"
+ #include "TriangleSelector.hpp"
 +#include "NonplanarSurface.hpp"
  #include "libslic3r.h"
  
  #include <Eigen/Geometry>
-@@ -93,6 +94,8 @@ enum PrintStep {
+@@ -123,6 +124,8 @@ enum PrintStep {
  enum PrintObjectStep {
      posSlice, posPerimeters,posEstimateCurledExtrusions, posPrepareInfill,
      posInfill, posIroning, posContouring, posSupportMaterial, posSimplifyPath, posSimplifySupportPath,
@@ -4024,18 +4097,18 @@ index c69c5b65..830083bf 100644
      // BBS
      posDetectOverhangsForLift,
      posSimplifyWall, posSimplifyInfill,
-@@ -324,6 +327,7 @@ public:
+@@ -375,6 +378,7 @@ public:
      ConstSupportLayerPtrsAdaptor support_layers() const { return ConstSupportLayerPtrsAdaptor(&m_support_layers); }
      const Transform3d&           trafo() const          { return m_trafo; }
      // Trafo with the center_offset() applied after the transformation, to center the object in XY before slicing.
 +    NonplanarSurfaces            nonplanar_surfaces()   { return m_nonplanar_surfaces; }
      Transform3d                  trafo_centered() const
          { Transform3d t = this->trafo(); t.pretranslate(Vec3d(- unscale<double>(m_center_offset.x()), - unscale<double>(m_center_offset.y()), 0)); return t; }
-     const PrintInstances&        instances() const      { return m_instances; }
-@@ -514,6 +518,11 @@ private:
-     std::vector<std::set<int>> detect_extruder_geometric_unprintables() const;
- 
-     void slice_volumes();
+     // trafo_centered() with the belt pre-slice transforms applied: the frame the layers were sliced in (Layer::slice_z).
+@@ -636,6 +640,11 @@ private:
+     // regenerate per-layer content over m_layers only, so a stale stash would
+     // otherwise be restored on top of fresh content); the plan calls it too.
+     void   belt_undo_purge_plan() { belt_restore_dropped_fills(); belt_restore_truncated_layers(); }
 +    // Nonplanar target surfaces (ported from PrusaSlicer Nonplanar).
 +    bool check_nonplanar_collisions(NonplanarSurface &surface);
 +    void find_nonplanar_surfaces();
@@ -4044,19 +4117,19 @@ index c69c5b65..830083bf 100644
      //BBS
      ExPolygons _shrink_contour_holes(double contour_delta, double hole_delta, const ExPolygons& polys) const;
      // BBS
-@@ -563,6 +572,7 @@ private:
+@@ -703,6 +712,7 @@ private:
      // this is set to true when LayerRegion->slices is split in top/internal/bottom
      // so that next call to make_perimeters() performs a union() before computing loops
      bool                    				m_typed_slices = false;
 +    NonplanarSurfaces                       m_nonplanar_surfaces;
  
-     std::pair<FillAdaptive::OctreePtr, FillAdaptive::OctreePtr> m_adaptive_fill_octrees;
-     FillLightning::GeneratorPtr m_lightning_generator;
+     FillAdaptive::RegionOctrees             m_adaptive_fill_octrees;
+     std::vector<BoundingBox>                m_separated_body_bboxes;
 diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
-index 982953af..f8e887fa 100644
+index 0e40d908..2a0bef1d 100644
 --- a/src/libslic3r/PrintConfig.cpp
 +++ b/src/libslic3r/PrintConfig.cpp
-@@ -4375,6 +4375,74 @@ void PrintConfigDef::init_fff_params()
+@@ -5269,6 +5269,74 @@ void PrintConfigDef::init_fff_params()
      def->mode     = comExpert;
      def->set_default_value(new ConfigOptionFloat(0));
  
@@ -4131,7 +4204,7 @@ index 982953af..f8e887fa 100644
      def = this->add("zaa_enabled", coBool);
      def->label    = L("Z contouring enabled");
      def->category = L("Quality");
-@@ -5876,6 +5944,13 @@ void PrintConfigDef::init_fff_params()
+@@ -6939,6 +7007,13 @@ void PrintConfigDef::init_fff_params()
      def->set_default_value(new ConfigOptionFloat(0));
      def->mode = comAdvanced;
  
@@ -4144,12 +4217,12 @@ index 982953af..f8e887fa 100644
 +
      def = this->add("timelapse_type", coEnum);
      def->label = L("Timelapse");
-     def->tooltip = L("If smooth or traditional mode is selected, a timelapse video will be generated for each print. "
+     def->tooltip = L("If smooth or traditional mode is selected, a timelapse video will be generated for each print. After each layer is printed, a snapshot is taken with the chamber camera. All of these snapshots are composed into a timelapse video when printing completes.\n\nIf smooth mode is selected, the toolhead will move to the excess chute after each layer is printed and then take a snapshot. Since the melt filament may leak from the nozzle during the process of taking a snapshot, a prime tower is required for smooth mode to wipe the nozzle.");
 diff --git a/src/libslic3r/PrintConfig.hpp b/src/libslic3r/PrintConfig.hpp
-index 0a7b7ba3..cbcd58dd 100644
+index 581e265d..37d440b0 100644
 --- a/src/libslic3r/PrintConfig.hpp
 +++ b/src/libslic3r/PrintConfig.hpp
-@@ -1000,6 +1000,14 @@ PRINT_CONFIG_CLASS_DEFINE(
+@@ -1368,6 +1368,14 @@ PRINT_CONFIG_CLASS_DEFINE(
      ((ConfigOptionFloat,               support_ironing_spacing))
      ((ConfigOptionFloat,               xy_hole_compensation))
      ((ConfigOptionFloat,               xy_contour_compensation))
@@ -4164,19 +4237,19 @@ index 0a7b7ba3..cbcd58dd 100644
      ((ConfigOptionBool,                flush_into_objects))
      // BBS
      ((ConfigOptionBool,                flush_into_infill))
-@@ -1625,6 +1633,7 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
-     ((ConfigOptionFloatsNullable,     nozzle_volume))
-     ((ConfigOptionPoints,             start_end_points))
+@@ -2149,6 +2157,7 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
      ((ConfigOptionEnum<TimelapseType>,    timelapse_type))
+     // Corexy farthest-point timelapse (default false → inert for existing printers)
+     ((ConfigOptionBool,               farthest_point_timelapse))
 +    ((ConfigOptionBool,               timelapse_enabled))
      ((ConfigOptionString,             thumbnails))
      // BBS: move from PrintObjectConfig
      ((ConfigOptionBool, independent_support_layer_height))
 diff --git a/src/libslic3r/PrintObject.cpp b/src/libslic3r/PrintObject.cpp
-index 925da0c5..625fb4f4 100644
+index 2d6d200e..04b64da5 100644
 --- a/src/libslic3r/PrintObject.cpp
 +++ b/src/libslic3r/PrintObject.cpp
-@@ -470,6 +470,10 @@ void PrintObject::make_perimeters()
+@@ -537,6 +537,10 @@ void PrintObject::make_perimeters()
          m_typed_slices = false;
      }
  
@@ -4187,7 +4260,7 @@ index 925da0c5..625fb4f4 100644
      // compare each layer to the one below, and mark those slices needing
      // one additional inner perimeter, like the top of domed objects-
  
-@@ -562,7 +566,9 @@ void PrintObject::prepare_infill()
+@@ -629,7 +633,9 @@ void PrintObject::prepare_infill()
      if (! this->set_started(posPrepareInfill))
          return;
      m_print->set_status(25, L("Generating infill regions"));
@@ -4198,7 +4271,7 @@ index 925da0c5..625fb4f4 100644
          // To improve robustness of detect_surfaces_type() when reslicing (working with typed slices), see GH issue #7442.
          // The preceding step (perimeter generator) only modifies extra_perimeters and the extra perimeters are only used by discover_vertical_shells()
          // with more than a single region. If this step does not use Surface::extra_perimeters or Surface::extra_perimeters is always zero, it is safe
-@@ -718,6 +724,9 @@ void PrintObject::infill()
+@@ -830,6 +836,9 @@ void PrintObject::infill()
          );
          m_print->throw_if_canceled();
          BOOST_LOG_TRIVIAL(debug) << "Filling layers in parallel - end";
@@ -4208,7 +4281,7 @@ index 925da0c5..625fb4f4 100644
          /*  we could free memory now, but this would make this step not idempotent
          ### $_->fill_surfaces->clear for map @{$_->regions}, @{$object->layers};
          */
-@@ -847,10 +856,65 @@ void PrintObject::detect_overhangs_for_lift()
+@@ -959,10 +968,65 @@ void PrintObject::detect_overhangs_for_lift()
      }
  }
  
@@ -4266,7 +4339,7 @@ index 925da0c5..625fb4f4 100644
 +    std::vector<Saved> m_saved;
 +};
 +
- void PrintObject::generate_support_material()
+ void PrintObject::generate_support_material(bool with_belt_brim)
  {
      if (this->set_started(posSupportMaterial)) {
          this->clear_support_layers();
@@ -4274,7 +4347,7 @@ index 925da0c5..625fb4f4 100644
  
          if(!has_support() && !m_print->get_no_check_flag()) {
              // BBS: pop a warning if objects have significant amount of overhangs but support material is not enabled
-@@ -1326,7 +1390,9 @@ bool PrintObject::invalidate_state_by_config_options(
+@@ -1703,7 +1767,9 @@ bool PrintObject::invalidate_state_by_config_options(
              || opt_key == "small_area_infill_flow_compensation"
              || opt_key == "lateral_lattice_angle_1"
              || opt_key == "lateral_lattice_angle_2"
@@ -4284,11 +4357,11 @@ index 925da0c5..625fb4f4 100644
 +            || opt_key == "nonplanar_top_surface_direction") {
              steps.emplace_back(posInfill);
          } else if (opt_key == "sparse_infill_pattern"
-                    || opt_key == "symmetric_infill_y_axis"
-@@ -1387,6 +1453,11 @@ bool PrintObject::invalidate_state_by_config_options(
-             	steps.emplace_back(posInfill);
- 	            steps.emplace_back(posSupportMaterial);
- 	        }
+                    || opt_key == "adaptive_infill_mode"
+@@ -1787,6 +1853,11 @@ bool PrintObject::invalidate_state_by_config_options(
+             steps.emplace_back(posPerimeters);
+             steps.emplace_back(posInfill);
+             steps.emplace_back(posSupportMaterial);
 +        } else if (
 +               opt_key == "use_nonplanar_layers"
 +            || opt_key == "nonplanar_layers_angle"
@@ -4297,7 +4370,7 @@ index 925da0c5..625fb4f4 100644
          } else if (
                  opt_key == "wall_generator"
              || opt_key == "wall_transition_length"
-@@ -1433,6 +1504,8 @@ bool PrintObject::invalidate_state_by_config_options(
+@@ -1835,6 +1906,8 @@ bool PrintObject::invalidate_state_by_config_options(
              || opt_key == "print_flow_ratio"
              || opt_key == "first_layer_flow_ratio"
              || opt_key == "top_solid_infill_flow_ratio"
@@ -4306,7 +4379,7 @@ index 925da0c5..625fb4f4 100644
              || opt_key == "bottom_solid_infill_flow_ratio"
              || opt_key == "outer_wall_flow_ratio"
              || opt_key == "inner_wall_flow_ratio"
-@@ -1473,15 +1546,17 @@ bool PrintObject::invalidate_step(PrintObjectStep step)
+@@ -1878,12 +1951,14 @@ bool PrintObject::invalidate_step(PrintObjectStep step)
  
      // propagate to dependent steps
      if (step == posPerimeters) {
@@ -4323,12 +4396,17 @@ index 925da0c5..625fb4f4 100644
 +        invalidated |= this->invalidate_steps({ posNonplanarProjection, posIroning, posContouring, posSimplifyInfill });
          invalidated |= m_print->invalidate_steps({ psSkirtBrim });
      } else if (step == posSlice) {
--		invalidated |= this->invalidate_steps({ posPerimeters, posPrepareInfill, posInfill, posIroning, posContouring, posSupportMaterial, posSimplifyPath, posSimplifyInfill });
-+		invalidated |= this->invalidate_steps({ posPerimeters, posPrepareInfill, posInfill, posNonplanarProjection, posIroning, posContouring, posSupportMaterial, posSimplifyPath, posSimplifyInfill });
+         // posSimplifySupportPath is listed with posSupportMaterial: invalidate_steps() does not
+@@ -1893,7 +1968,7 @@ bool PrintObject::invalidate_step(PrintObjectStep step)
+ 		// starts over empty: without it here the step stayed done and the lift logic in
+ 		// GCode::needs_retraction() had no overhangs to test against until something else
+ 		// invalidated it.
+-		invalidated |= this->invalidate_steps({ posPerimeters, posPrepareInfill, posInfill, posIroning, posContouring, posSupportMaterial, posSimplifyPath, posSimplifyInfill, posSimplifySupportPath, posDetectOverhangsForLift });
++		invalidated |= this->invalidate_steps({ posPerimeters, posPrepareInfill, posInfill, posNonplanarProjection, posIroning, posContouring, posSupportMaterial, posSimplifyPath, posSimplifyInfill, posSimplifySupportPath, posDetectOverhangsForLift });
          invalidated |= m_print->invalidate_steps({ psSkirtBrim });
          m_slicing_params.valid = false;
-     } else if (step == posSupportMaterial) {
-@@ -1582,6 +1657,23 @@ void PrintObject::detect_surfaces_type()
+         // The exact belt_floor_z_shift is recomputed when slice() runs again.
+@@ -2005,6 +2080,23 @@ void PrintObject::detect_surfaces_type()
                          layerm_slices_surfaces = union_ex(layerm_slices_surfaces, to_expolygons(layerm->fill_surfaces.surfaces));
                      }
  
@@ -4352,10 +4430,10 @@ index 925da0c5..625fb4f4 100644
                      // find top surfaces (difference between current surfaces
                      // of current layer and upper one)
                      Surfaces top;
-@@ -1589,7 +1681,13 @@ void PrintObject::detect_surfaces_type()
+@@ -2012,7 +2104,13 @@ void PrintObject::detect_surfaces_type()
                          ExPolygons upper_slices = interface_shells ?
                              diff_ex(layerm_slices_surfaces, upper_layer->m_regions[region_id]->slices.surfaces, ApplySafetyOffset::Yes) :
-                             diff_ex(layerm_slices_surfaces, upper_layer->lslices, ApplySafetyOffset::Yes);
+                             diff_ex_by_piece(layerm_slices_surfaces, to_polygons(upper_layer->lslices), ApplySafetyOffset::Yes);
 -                        surfaces_append(top, opening_ex(upper_slices, offset), stTop);
 +                        if (nonplanar_surfaces.empty())
 +                            surfaces_append(top, opening_ex(upper_slices, offset), stTop);
@@ -4367,19 +4445,19 @@ index 925da0c5..625fb4f4 100644
                      } else {
                          // if no upper layer, all surfaces of this one are solid
                          // we clone surfaces because we're going to clear the slices collection
-@@ -1614,7 +1712,10 @@ void PrintObject::detect_surfaces_type()
+@@ -2037,7 +2135,10 @@ void PrintObject::detect_surfaces_type()
                          surfaces_append(
                              bottom,
                              opening_ex(
--                                diff_ex(layerm_slices_surfaces, lower_layer->lslices, ApplySafetyOffset::Yes),
+-                                diff_ex_by_piece(layerm_slices_surfaces, to_polygons(lower_layer->lslices), ApplySafetyOffset::Yes),
 +                                nonplanar_surfaces.empty() ?
-+                                    diff_ex(layerm_slices_surfaces, lower_layer->lslices, ApplySafetyOffset::Yes) :
-+                                    diff_ex(diff_ex(layerm_slices_surfaces, lower_layer->lslices, ApplySafetyOffset::Yes),
++                                    diff_ex_by_piece(layerm_slices_surfaces, to_polygons(lower_layer->lslices), ApplySafetyOffset::Yes) :
++                                    diff_ex(diff_ex_by_piece(layerm_slices_surfaces, to_polygons(lower_layer->lslices), ApplySafetyOffset::Yes),
 +                                            nonplanar_surfaces, ApplySafetyOffset::Yes),
                                  offset),
                              surface_type_bottom_other);
                          // if user requested internal shells, we need to identify surfaces
-@@ -1626,8 +1727,11 @@ void PrintObject::detect_surfaces_type()
+@@ -2049,8 +2150,11 @@ void PrintObject::detect_surfaces_type()
                                  bottom,
                                  opening_ex(
                                      diff_ex(
@@ -4393,12 +4471,12 @@ index 925da0c5..625fb4f4 100644
                                          ApplySafetyOffset::Yes),
                                      offset),
                                  stBottom);
-@@ -1701,11 +1805,13 @@ void PrintObject::detect_surfaces_type()
+@@ -2196,11 +2300,13 @@ void PrintObject::detect_surfaces_type()
                      {
                          Polygons topbottom = to_polygons(top);
                          polygons_append(topbottom, to_polygons(bottom));
 +                        polygons_append(topbottom, to_polygons(nonplanar_surfaces));
-                         surfaces_append(surfaces_out, diff_ex(surfaces_prev_expolys, topbottom), stInternal);
+                         surfaces_append(surfaces_out, diff_ex_by_piece(surfaces_prev_expolys, topbottom), stInternal);
                      }
  
                      surfaces_append(surfaces_out, std::move(top));
@@ -4407,7 +4485,7 @@ index 925da0c5..625fb4f4 100644
  
          //            Slic3r::debugf "  layer %d has %d bottom, %d top and %d internal surfaces\n",
          //                $layerm->layer->id, scalar(@bottom), scalar(@top), scalar(@internal) if $Slic3r::debug;
-@@ -1923,6 +2029,342 @@ void PrintObject::detect_surfaces_type()
+@@ -2420,6 +2526,348 @@ void PrintObject::detect_surfaces_type()
      m_typed_slices = true;
  }
  
@@ -4543,6 +4621,12 @@ index 925da0c5..625fb4f4 100644
 +            const ExPolygons projection = nonplanar_surface.horizontal_projection();
 +            float distance_to_top = 0.0f;            
 +            for (int shell_thickness = 0; region.config().top_shell_layers > shell_thickness; ++shell_thickness){
++                // A shell lies distance_to_top below the surface.  Where that is not
++                // above the first layer there is no room for it: the planar layers
++                // print that part instead of a shell projected into or below the bed.
++                const double     min_facet_z      = m_layers.front()->print_z + distance_to_top + EPSILON;
++                const ExPolygons shell_projection = nonplanar_surface.stats.min.z >= min_facet_z ?
++                    projection : nonplanar_surface.horizontal_projection_above(min_facet_z);
 +                //search home layer where the area is projected to
 +                for (LayerPtrs::reverse_iterator home_layer_it = this->m_layers.rbegin(); home_layer_it != this->m_layers.rend(); ++home_layer_it){
 +                    Layer* home_layer        = *home_layer_it;
@@ -4574,7 +4658,7 @@ index 925da0c5..625fb4f4 100644
 +                            Surfaces upper_surfaces = upper_layerm.slices.surfaces;
 +                            topNonplanar.append(
 +                                intersection_ex(
-+                                    projection,
++                                    shell_projection,
 +                                    union_ex(
 +                                        diff_ex(
 +                                            layerm_slices_surfaces, 
@@ -4598,7 +4682,7 @@ index 925da0c5..625fb4f4 100644
 +                            if (upper_nonplanar.size() > 0)
 +                                topNonplanar.append(
 +                                    intersection_ex(
-+                                        projection,
++                                        shell_projection,
 +                                        to_expolygons(upper_nonplanar.surfaces),
 +                                        ApplySafetyOffset::No),
 +                                    (shell_thickness == 0 ? stTopNonplanar : stInternalSolidNonplanar),
@@ -4608,7 +4692,7 @@ index 925da0c5..625fb4f4 100644
 +                        else {
 +                            topNonplanar.append(
 +                                intersection_ex(
-+                                    projection,
++                                    shell_projection,
 +                                    union_ex(to_expolygons(layerm_slices_surfaces)),
 +                                    ApplySafetyOffset::No),
 +                                (shell_thickness == 0 ? stTopNonplanar : stInternalSolidNonplanar),
@@ -4750,16 +4834,16 @@ index 925da0c5..625fb4f4 100644
  void PrintObject::process_external_surfaces()
  {
      BOOST_LOG_TRIVIAL(info) << "Processing external surfaces..." << log_memory_info();
-@@ -2063,7 +2505,7 @@ void PrintObject::discover_vertical_shells()
-                         LayerRegion &layerm               = *layer.m_regions[region_id];
-                         float        top_bottom_expansion = float(layerm.flow(frSolidInfill).scaled_spacing()) * top_bottom_expansion_coeff;
-                         // Top surfaces.
--                        append(cache.top_surfaces, offset(layerm.slices.filter_by_type(stTop), top_bottom_expansion));
-+                        append(cache.top_surfaces, offset(layerm.slices.filter_by_types({ stTop, stTopNonplanar }), top_bottom_expansion));
- //                        append(cache.top_surfaces, offset(layerm.fill_surfaces.filter_by_type(stTop), top_bottom_expansion));
-                         // Bottom surfaces.
-                         append(cache.bottom_surfaces, offset(layerm.slices.filter_by_types(surfaces_bottom), top_bottom_expansion));
-@@ -2132,7 +2574,7 @@ void PrintObject::discover_vertical_shells()
+@@ -2562,7 +3010,7 @@ void PrintObject::discover_vertical_shells()
+                     tbb::parallel_invoke(
+                         [&]() {
+                             for (size_t region_id = 0; region_id < num_regions; ++ region_id)
+-                                append(cache.top_surfaces, offset(layer.m_regions[region_id]->slices.filter_by_type(stTop), top_bottom_expansion(region_id)));
++                                append(cache.top_surfaces, offset(layer.m_regions[region_id]->slices.filter_by_types({ stTop, stTopNonplanar }), top_bottom_expansion(region_id)));
+ //                              append(cache.top_surfaces, offset(layerm.fill_surfaces.filter_by_type(stTop), top_bottom_expansion));
+                             // Save some computing time by reducing the number of polygons.
+                             cache.top_surfaces = union_(cache.top_surfaces);
+@@ -2762,7 +3210,7 @@ void PrintObject::discover_vertical_shells()
                          float        top_bottom_expansion = float(layerm.flow(frSolidInfill).scaled_spacing()) * top_bottom_expansion_coeff;
                          // Top surfaces.
                          auto &cache = cache_top_botom_regions[idx_layer];
@@ -4768,7 +4852,7 @@ index 925da0c5..625fb4f4 100644
  //                        append(cache.top_surfaces, offset(layerm.fill_surfaces.filter_by_type(stTop), top_bottom_expansion));
                          // Bottom surfaces.
                          cache.bottom_surfaces = offset(layerm.slices.filter_by_types(surfaces_bottom), top_bottom_expansion);
-@@ -2332,14 +2774,15 @@ void PrintObject::discover_vertical_shells()
+@@ -2901,14 +3349,15 @@ void PrintObject::discover_vertical_shells()
  #endif /* SLIC3R_DEBUG_SLICE_PROCESSING */
  
                      // Trim the shells region by the internal & internal void surfaces.
@@ -4786,7 +4870,7 @@ index 925da0c5..625fb4f4 100644
  
                      // These regions will be filled by a rectilinear full infill. Currently this type of infill
                      // only fills regions, which fit at least a single line. To avoid gaps in the sparse infill,
-@@ -2399,7 +2842,7 @@ void PrintObject::discover_vertical_shells()
+@@ -2984,7 +3433,7 @@ void PrintObject::discover_vertical_shells()
                      if (regularized_shell.empty())
                          continue;
  
@@ -4795,7 +4879,7 @@ index 925da0c5..625fb4f4 100644
  #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
                      {
                          Slic3r::SVG svg(debug_out_path("discover_vertical_shells-regularized-%d.svg", debug_idx), get_extents(shell_before));
-@@ -2426,7 +2869,10 @@ void PrintObject::discover_vertical_shells()
+@@ -3012,7 +3461,10 @@ void PrintObject::discover_vertical_shells()
  #endif /* SLIC3R_DEBUG_SLICE_PROCESSING */
  
                      // Assign resulting internal surfaces to layer.
@@ -4807,7 +4891,7 @@ index 925da0c5..625fb4f4 100644
                      layerm->fill_surfaces.append(new_internal,       stInternal);
                      layerm->fill_surfaces.append(new_internal_void,  stInternalVoid);
                      layerm->fill_surfaces.append(new_internal_solid, stInternalSolid);
-@@ -3996,13 +4442,17 @@ void PrintObject::discover_horizontal_shells()
+@@ -4795,13 +5247,17 @@ void PrintObject::discover_horizontal_shells()
                  // Surfaces including the area of perimeters. Everything, that is visible from the top / bottom
                  // (not covered by a layer above / below).
                  // This does not contain the areas covered by perimeters!
@@ -4827,7 +4911,7 @@ index 925da0c5..625fb4f4 100644
                          polygons_append(solid, to_polygons(surface.expolygon));
                  if (solid.empty())
                      continue;
-@@ -4124,7 +4574,15 @@ void PrintObject::discover_horizontal_shells()
+@@ -4923,7 +5379,15 @@ void PrintObject::discover_horizontal_shells()
                      // internal-solid are the union of the existing internal-solid surfaces
                      // and new ones
                      SurfaceCollection backup = std::move(neighbor_layerm->fill_surfaces);
@@ -4843,7 +4927,7 @@ index 925da0c5..625fb4f4 100644
                      ExPolygons internal_solid = union_ex(new_internal_solid);
                      // assign new internal-solid surfaces to layer
                      neighbor_layerm->fill_surfaces.set(internal_solid, stInternalSolid);
-@@ -4143,6 +4601,7 @@ void PrintObject::discover_horizontal_shells()
+@@ -4942,6 +5406,7 @@ void PrintObject::discover_horizontal_shells()
                              diff_ex(group, polygons_internal),
                              // Use an existing surface as a template, it carries the bridge angle etc.
                              *group.front());
@@ -4852,27 +4936,27 @@ index 925da0c5..625fb4f4 100644
  		EXTERNAL:;
              } // foreach type (stTop, stBottom, stBottomBridge)
 diff --git a/src/libslic3r/PrintObjectSlice.cpp b/src/libslic3r/PrintObjectSlice.cpp
-index 07eb885e..d12f03a5 100644
+index 701231a7..d1568930 100644
 --- a/src/libslic3r/PrintObjectSlice.cpp
 +++ b/src/libslic3r/PrintObjectSlice.cpp
-@@ -11,6 +11,7 @@
- #include "Print.hpp"
- //BBS
- #include "ShortestPath.hpp"
+@@ -41,6 +41,7 @@
+ #include "Slicing.hpp"
+ #include "Surface.hpp"
+ #include "Utils.hpp"
 +#include "AABBMesh.hpp"
  #include "libslic3r/Feature/Interlocking/InterlockingGenerator.hpp"
+ #include "Config.hpp"
+ #include "SurfaceCollection.hpp"
+@@ -925,6 +926,8 @@ void PrintObject::slice()
+         m_slicing_params.belt_floor_z_shift = z_shift_val;
+     }
  
- //! macro used to mark string used at localization, return same string
-@@ -828,6 +829,8 @@ void PrintObject::slice()
-     m_layers = new_layers(this, generate_object_layers(m_slicing_params, layer_height_profile, m_config.precise_z_height.value));
-     this->slice_volumes();
-     m_print->throw_if_canceled();
 +    this->find_nonplanar_surfaces();
 +    m_print->throw_if_canceled();
      int firstLayerReplacedBy = 0;
  
  #if 0
-@@ -870,6 +873,144 @@ void PrintObject::slice()
+@@ -1066,6 +1069,144 @@ void PrintObject::slice()
      this->set_done(posSlice);
  }
  
@@ -5018,10 +5102,10 @@ index 07eb885e..d12f03a5 100644
  static inline void apply_mm_segmentation(PrintObject &print_object, ThrowOnCancel throw_on_cancel)
  {
 diff --git a/src/libslic3r/Surface.cpp b/src/libslic3r/Surface.cpp
-index 58ac7294..1087eb56 100644
+index cb7d0d46..8dd38b7d 100644
 --- a/src/libslic3r/Surface.cpp
 +++ b/src/libslic3r/Surface.cpp
-@@ -35,10 +35,12 @@ const char* surface_type_to_color_name(const SurfaceType surface_type)
+@@ -40,10 +40,12 @@ const char* surface_type_to_color_name(const SurfaceType surface_type)
  {
      switch (surface_type) {
          case stTop:             return "rgb(255,0,0)"; // "red";
@@ -5035,10 +5119,10 @@ index 58ac7294..1087eb56 100644
          case stInternalVoid:    return "rgb(128,128,128)";
          case stPerimeter:       return "rgb(128,0,0)"; // maroon
 diff --git a/src/libslic3r/Surface.hpp b/src/libslic3r/Surface.hpp
-index b63c2832..2fa6b299 100644
+index 4564ba03..297a9aff 100644
 --- a/src/libslic3r/Surface.hpp
 +++ b/src/libslic3r/Surface.hpp
-@@ -28,6 +28,9 @@ enum SurfaceType {
+@@ -35,6 +35,9 @@ enum SurfaceType {
      stInternalVoid,
      // Inner/outer perimeters.
      stPerimeter,
@@ -5048,7 +5132,7 @@ index b63c2832..2fa6b299 100644
      // Number of SurfaceType enums.
      stCount,
  };
-@@ -41,6 +44,21 @@ public:
+@@ -48,6 +51,21 @@ public:
      unsigned short  thickness_layers;   // in layers
      double          bridge_angle;       // in radians, ccw, 0 = East, only 0+ (negative means undefined)
      unsigned short  extra_perimeters;
@@ -5070,7 +5154,7 @@ index b63c2832..2fa6b299 100644
  
      Surface(SurfaceType _surface_type = stInternal)
          : surface_type(_surface_type),
-@@ -49,7 +67,8 @@ public:
+@@ -56,7 +74,8 @@ public:
      Surface(const Slic3r::Surface &rhs)
          : surface_type(rhs.surface_type), expolygon(rhs.expolygon),
              thickness(rhs.thickness), thickness_layers(rhs.thickness_layers),
@@ -5080,7 +5164,7 @@ index b63c2832..2fa6b299 100644
          {};
  
      Surface(SurfaceType _surface_type, const ExPolygon &_expolygon)
-@@ -59,12 +78,14 @@ public:
+@@ -66,12 +85,14 @@ public:
      Surface(const Surface &other, const ExPolygon &_expolygon)
          : surface_type(other.surface_type), expolygon(_expolygon),
              thickness(other.thickness), thickness_layers(other.thickness_layers),
@@ -5088,7 +5172,7 @@ index b63c2832..2fa6b299 100644
 +            bridge_angle(other.bridge_angle), extra_perimeters(other.extra_perimeters),
 +            distance_to_top(other.distance_to_top), source_layer_id(other.source_layer_id), source_surface_id(other.source_surface_id)
          {};
-     Surface(Surface &&rhs)
+     Surface(Surface &&rhs) noexcept
          : surface_type(rhs.surface_type), expolygon(std::move(rhs.expolygon)),
              thickness(rhs.thickness), thickness_layers(rhs.thickness_layers),
 -            bridge_angle(rhs.bridge_angle), extra_perimeters(rhs.extra_perimeters)
@@ -5097,7 +5181,7 @@ index b63c2832..2fa6b299 100644
          {};
      Surface(SurfaceType _surface_type, const ExPolygon &&_expolygon)
          : surface_type(_surface_type), expolygon(std::move(_expolygon)),
-@@ -73,7 +94,8 @@ public:
+@@ -80,7 +101,8 @@ public:
      Surface(const Surface &other, const ExPolygon &&_expolygon)
          : surface_type(other.surface_type), expolygon(std::move(_expolygon)),
              thickness(other.thickness), thickness_layers(other.thickness_layers),
@@ -5107,7 +5191,7 @@ index b63c2832..2fa6b299 100644
          {};
  
      Surface& operator=(const Surface &rhs)
-@@ -84,6 +106,9 @@ public:
+@@ -91,6 +113,9 @@ public:
          thickness_layers = rhs.thickness_layers;
          bridge_angle     = rhs.bridge_angle;
          extra_perimeters = rhs.extra_perimeters;
@@ -5117,7 +5201,7 @@ index b63c2832..2fa6b299 100644
          return *this;
      }
  
-@@ -95,6 +120,9 @@ public:
+@@ -102,6 +127,9 @@ public:
          thickness_layers = rhs.thickness_layers;
          bridge_angle     = rhs.bridge_angle;
          extra_perimeters = rhs.extra_perimeters;
@@ -5127,7 +5211,7 @@ index b63c2832..2fa6b299 100644
          return *this;
      }
  
-@@ -103,14 +131,16 @@ public:
+@@ -110,14 +138,16 @@ public:
      void   clear() 			   { expolygon.clear(); }
  
      // The following methods do not test for stPerimeter.
@@ -5146,7 +5230,7 @@ index b63c2832..2fa6b299 100644
  };
  
  typedef std::vector<Surface> Surfaces;
-@@ -250,6 +280,15 @@ inline void surfaces_append(Surfaces &dst, const ExPolygons &src, SurfaceType su
+@@ -257,6 +287,15 @@ inline void surfaces_append(Surfaces &dst, const ExPolygons &src, SurfaceType su
      for (const ExPolygon &expoly : src)
          dst.emplace_back(Surface(surfaceType, expoly));
  }
@@ -5162,7 +5246,7 @@ index b63c2832..2fa6b299 100644
  inline void surfaces_append(Surfaces &dst, const ExPolygons &src, const Surface &surfaceTempl)
  {
      dst.reserve(dst.size() + number_polygons(src));
-@@ -297,7 +336,8 @@ inline bool surfaces_could_merge(const Surface &s1, const Surface &s2)
+@@ -304,7 +343,8 @@ inline bool surfaces_could_merge(const Surface &s1, const Surface &s2)
          s1.surface_type      == s2.surface_type     &&
          s1.thickness         == s2.thickness        &&
          s1.thickness_layers  == s2.thickness_layers &&
@@ -5173,10 +5257,10 @@ index b63c2832..2fa6b299 100644
  
  class SVG;
 diff --git a/src/libslic3r/SurfaceCollection.hpp b/src/libslic3r/SurfaceCollection.hpp
-index 1895516a..35bbc3cd 100644
+index 3cc70e53..35659957 100644
 --- a/src/libslic3r/SurfaceCollection.hpp
 +++ b/src/libslic3r/SurfaceCollection.hpp
-@@ -74,6 +74,7 @@ public:
+@@ -77,6 +77,7 @@ public:
      void append(const SurfaceCollection &coll) { this->append(coll.surfaces); }
      void append(SurfaceCollection &&coll) { this->append(std::move(coll.surfaces)); }
      void append(const ExPolygons &src, SurfaceType surfaceType) { surfaces_append(this->surfaces, src, surfaceType); }
@@ -5185,7 +5269,7 @@ index 1895516a..35bbc3cd 100644
      void append(const Surfaces &src) { surfaces_append(this->surfaces, src); }
      void append(ExPolygons &&src, SurfaceType surfaceType) { surfaces_append(this->surfaces, std::move(src), surfaceType); }
 diff --git a/src/libslic3r/libslic3r_version.h.in b/src/libslic3r/libslic3r_version.h.in
-index 750e092d..c2b9c36d 100644
+index df83e813..62a8a79f 100644
 --- a/src/libslic3r/libslic3r_version.h.in
 +++ b/src/libslic3r/libslic3r_version.h.in
 @@ -5,6 +5,8 @@
@@ -5194,41 +5278,41 @@ index 750e092d..c2b9c36d 100644
  #define SoftFever_VERSION "@SoftFever_VERSION@"
 +#define ORCA_NONPLANAR_VERSION "@ORCA_NONPLANAR_VERSION@"
 +#define ORCA_NONPLANAR_URL "https://github.com/fich-l/orcaslicer-nonplanar"
- #ifndef GIT_COMMIT_HASH
-     #define GIT_COMMIT_HASH "0000000" // 0000000 means uninitialized
- #endif
+ #define SLIC3R_BUILD_ID "@SLIC3R_BUILD_ID@"
+ //#define SLIC3R_RC_VERSION "@SLIC3R_VERSION@"
+ #define BBL_INTERNAL_TESTING @BBL_INTERNAL_TESTING@
 diff --git a/src/slic3r/GUI/AboutDialog.cpp b/src/slic3r/GUI/AboutDialog.cpp
-index 51373890..391437c7 100644
+index c40b5936..08a4b6bd 100644
 --- a/src/slic3r/GUI/AboutDialog.cpp
 +++ b/src/slic3r/GUI/AboutDialog.cpp
-@@ -243,7 +243,7 @@ AboutDialog::AboutDialog()
+@@ -263,7 +263,7 @@ AboutDialog::AboutDialog()
          // _build_string_font.SetStyle(wxFONTSTYLE_ITALIC);
  
          vesizer->Add(0, 0, 1, wxEXPAND, FromDIP(5));
 -        auto          version_string = std::string(SoftFever_VERSION); // _L("Orca Slicer ") + " " + std::string(SoftFever_VERSION);
 +        auto          version_string = std::string(SoftFever_VERSION) + " · Nonplanar " + ORCA_NONPLANAR_VERSION; // _L("Orca Slicer ") + " " + std::string(SoftFever_VERSION);
          wxStaticText* version = new wxStaticText(this, wxID_ANY, version_string.c_str(), wxDefaultPosition, wxDefaultSize);
-         wxStaticText* credits_string = new wxStaticText(this, wxID_ANY, wxString::Format("Build %s", std::string(GIT_COMMIT_HASH)), wxDefaultPosition, wxDefaultSize);
-         credits_string->SetFont(_build_string_font);
+         // TRN %s is the commit the application was built from
+         wxStaticText* credits_string = new wxStaticText(this, wxID_ANY, wxString::Format(_L("Build %s"), build_commit_label), wxDefaultPosition, wxDefaultSize);
 diff --git a/src/slic3r/GUI/ConfigManipulation.cpp b/src/slic3r/GUI/ConfigManipulation.cpp
-index f277ad6f..49e25071 100644
+index 4867c99f..49b26f53 100644
 --- a/src/slic3r/GUI/ConfigManipulation.cpp
 +++ b/src/slic3r/GUI/ConfigManipulation.cpp
-@@ -896,6 +896,9 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, co
+@@ -1231,6 +1231,9 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
      bool have_avoid_crossing_perimeters = config->opt_bool("reduce_crossing_wall");
-     toggle_line("max_travel_detour_distance", have_avoid_crossing_perimeters);
+     toggle_line("max_travel_detour_distance", have_avoid_crossing_perimeters, -1, _L("Enable avoiding crossing walls to edit the maximum travel detour distance."));
  
 +    toggle_line("nonplanar_top_surface_flow_ratio", config->opt_bool("set_nonplanar_top_surface_flow_ratio"));
 +    toggle_line("nonplanar_top_surface_direction", config->opt_bool("set_nonplanar_top_surface_direction"));
 +
      bool has_set_other_flow_ratios = config->opt_bool("set_other_flow_ratios");
      for (auto el : {"first_layer_flow_ratio", "outer_wall_flow_ratio", "inner_wall_flow_ratio", "overhang_flow_ratio", "sparse_infill_flow_ratio", "internal_solid_infill_flow_ratio", "gap_fill_flow_ratio", "support_flow_ratio", "support_interface_flow_ratio"})
-         toggle_line(el, has_set_other_flow_ratios);
+         toggle_line(el, has_set_other_flow_ratios, -1, _L("Enable setting other flow ratios to use this setting."));
 diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
-index 56733046..eb219d5f 100644
+index 57abe285..1ff7abe0 100644
 --- a/src/slic3r/GUI/GUI_App.cpp
 +++ b/src/slic3r/GUI/GUI_App.cpp
-@@ -2378,7 +2378,10 @@ void GUI_App::init_webview_runtime()
+@@ -2747,7 +2747,10 @@ void GUI_App::init_webview_runtime()
  void GUI_App::init_app_config()
  {
  	// Profiles for the alpha are stored into the PrusaSlicer-alpha directory to not mix with the current release.
@@ -5240,7 +5324,7 @@ index 56733046..eb219d5f 100644
  //	SetAppName(SLIC3R_APP_KEY "-alpha");
  //  SetAppName(SLIC3R_APP_KEY "-beta");
  //	SetAppDisplayName(SLIC3R_APP_NAME);
-@@ -5615,6 +5618,13 @@ void maybe_attach_updater_signature(Http& http, const std::string& canonical_que
+@@ -6620,6 +6623,13 @@ void maybe_attach_updater_signature(Http& http, const std::string& canonical_que
  
  void GUI_App::check_new_version_sf(bool show_tips, int by_user)
  {
@@ -5254,7 +5338,7 @@ index 56733046..eb219d5f 100644
      AppConfig* app_config = wxGetApp().app_config;
      bool       check_stable_only = app_config->get_bool("check_stable_update_only");
      auto version_check_url = app_config->version_check_url();
-@@ -9281,6 +9291,10 @@ static bool del_win_registry(HKEY hkeyHive, const wchar_t *pszVar, const wchar_t
+@@ -10360,6 +10370,10 @@ static bool del_win_registry(HKEY hkeyHive, const wchar_t *pszVar, const wchar_t
  
  void GUI_App::associate_files(std::wstring extend)
  {
@@ -5265,7 +5349,7 @@ index 56733046..eb219d5f 100644
  #ifdef WIN32
      // MSIX: shell integration is declared in the package manifest; registry
      // writes from a packaged process are virtualized and invisible to the shell.
-@@ -9310,6 +9324,9 @@ void GUI_App::associate_files(std::wstring extend)
+@@ -10389,6 +10403,9 @@ void GUI_App::associate_files(std::wstring extend)
  
  void GUI_App::disassociate_files(std::wstring extend)
  {
@@ -5275,7 +5359,7 @@ index 56733046..eb219d5f 100644
  #ifdef WIN32
      if (is_running_in_msix())
          return;
-@@ -9363,6 +9380,10 @@ bool GUI_App::check_url_association(std::wstring url_prefix, std::wstring& reg_b
+@@ -10442,6 +10459,10 @@ bool GUI_App::check_url_association(std::wstring url_prefix, std::wstring& reg_b
  
  void GUI_App::associate_url(std::wstring url_prefix)
  {
@@ -5286,7 +5370,7 @@ index 56733046..eb219d5f 100644
  #ifdef WIN32
      if (is_running_in_msix())
          return;
-@@ -9390,6 +9411,10 @@ void GUI_App::associate_url(std::wstring url_prefix)
+@@ -10469,6 +10490,10 @@ void GUI_App::associate_url(std::wstring url_prefix)
  
  void GUI_App::disassociate_url(std::wstring url_prefix)
  {
@@ -5298,10 +5382,10 @@ index 56733046..eb219d5f 100644
      if (is_running_in_msix())
          return;
 diff --git a/src/slic3r/GUI/Preferences.cpp b/src/slic3r/GUI/Preferences.cpp
-index 14a40ded..5a7eb14a 100644
+index 93ee4c6f..401a4d8e 100644
 --- a/src/slic3r/GUI/Preferences.cpp
 +++ b/src/slic3r/GUI/Preferences.cpp
-@@ -1906,7 +1906,9 @@ void PreferencesDialog::create_items()
+@@ -2277,7 +2277,9 @@ void PreferencesDialog::create_items()
      //////////////////////////
      //// ASSOCIATE TAB 
      /////////////////////////////////////
@@ -5313,10 +5397,10 @@ index 14a40ded..5a7eb14a 100644
      // managed by Windows Settings; the runtime registry toggles below cannot work.
      // Show a minimal page that sends the user to Windows' Default Apps settings instead.
 diff --git a/src/slic3r/GUI/Tab.cpp b/src/slic3r/GUI/Tab.cpp
-index 7e1455c5..f861cca8 100644
+index d01f065b..fda8b34f 100644
 --- a/src/slic3r/GUI/Tab.cpp
 +++ b/src/slic3r/GUI/Tab.cpp
-@@ -2383,6 +2383,15 @@ void TabPrint::build()
+@@ -3109,6 +3109,15 @@ void TabPrint::build()
          // Orca: it's not used yet, so hide it in UI for now
          // optgroup->append_single_option_line("ironing_expansion");
  
@@ -5331,30 +5415,30 @@ index 7e1455c5..f861cca8 100644
 +
          optgroup = page->new_optgroup(L("Wall generator"), L"param_wall_generator");
          optgroup->append_single_option_line("wall_generator", "quality_settings_wall_generator");
-         optgroup->append_single_option_line("wall_transition_angle", "quality_settings_wall_generator#wall-transitioning-threshhold-angle");
-@@ -2730,6 +2739,7 @@ void TabPrint::build()
+         optgroup->append_single_option_line("wall_transition_angle", "quality_settings_wall_generator#wall-transitioning-threshold-angle");
+@@ -3484,6 +3493,7 @@ void TabPrint::build()
          optgroup->append_single_option_line("spiral_starting_flow_ratio", "others_settings_special_mode#spiral-starting-flow-ratio");
          optgroup->append_single_option_line("spiral_finishing_flow_ratio", "others_settings_special_mode#spiral-finishing-flow-ratio");
  
 +        optgroup->append_single_option_line("timelapse_enabled");
          optgroup->append_single_option_line("timelapse_type", "others_settings_special_mode#timelapse");
-         optgroup->append_single_option_line("enable_wrapping_detection");
+         optgroup->append_single_option_line("enable_wrapping_detection", "others_settings_special_mode#enable-clumping-detection");
  
 diff --git a/tests/fff_print/CMakeLists.txt b/tests/fff_print/CMakeLists.txt
-index a91d2560..eb0b1236 100644
+index 6046339f..b679ca2e 100644
 --- a/tests/fff_print/CMakeLists.txt
 +++ b/tests/fff_print/CMakeLists.txt
-@@ -10,6 +10,7 @@ add_executable(${_TEST_NAME}_tests
- 	test_gcode_timing.cpp
- 	test_gcodewriter.cpp
- 	test_model.cpp
+@@ -26,6 +26,7 @@ add_executable(${_TEST_NAME}_tests
+ 	test_perimeters.cpp
+ 	# Seam geometry and pipeline regressions share the existing Print fixtures.
+ 	test_precise_seam.cpp
 +	test_nonplanar.cpp
  	test_print.cpp
- 	test_printgcode.cpp
  	test_printobject.cpp
+ 	test_mixed_filament.cpp
 diff --git a/tests/fff_print/test_nonplanar.cpp b/tests/fff_print/test_nonplanar.cpp
 new file mode 100644
-index 00000000..cbad88f6
+index 00000000..ba9a6ae9
 --- /dev/null
 +++ b/tests/fff_print/test_nonplanar.cpp
 @@ -0,0 +1,562 @@
@@ -5378,7 +5462,7 @@ index 00000000..cbad88f6
 +#include "libslic3r/PrintConfig.hpp"
 +#include "libslic3r/TriangleMesh.hpp"
 +
-+#include "test_data.hpp"
++#include "test_helpers.hpp"
 +
 +using namespace Slic3r;
 +
@@ -5921,15 +6005,15 @@ index 00000000..cbad88f6
 +    }
 +}
 diff --git a/version.inc b/version.inc
-index 76985433..6d85630a 100644
+index 3af5ce9d..e39dd8c9 100644
 --- a/version.inc
 +++ b/version.inc
 @@ -8,6 +8,8 @@ if(NOT DEFINED BBL_INTERNAL_TESTING)
  set(BBL_INTERNAL_TESTING "0")
  endif()
- set(SoftFever_VERSION "2.4.2")
+ set(SoftFever_VERSION "2.5.3")
 +# OrcaSlicer Nonplanar release (shown in About and in the G-code header).
-+set(ORCA_NONPLANAR_VERSION "v0.1")
++set(ORCA_NONPLANAR_VERSION "v0.2")
  string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)"
         SoftFever_VERSION_MATCH ${SoftFever_VERSION})
  set(ORCA_VERSION_MAJOR ${CMAKE_MATCH_1})

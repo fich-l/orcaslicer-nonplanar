@@ -1,6 +1,6 @@
-# Building OrcaSlicer Nonplanar v0.1
+# Building OrcaSlicer Nonplanar v0.2
 
-The source is upstream OrcaSlicer **v2.4.2** (commit `8500fcdccaa10b5099ac20d252af3a7c560046f1`) plus
+The source is upstream OrcaSlicer **v2.5.3** (commit `40c05129f566f3aef354ef4f9a6b3761fc678365`) plus
 `orca-nonplanar.patch` from this repository.
 
 ## macOS (Apple Silicon)
@@ -10,7 +10,7 @@ Requirements: Xcode (full app, not only the command line tools), CMake, Git. Use
 ```bash
 git clone https://github.com/OrcaSlicer/OrcaSlicer.git orcaslicer-nonplanar
 cd orcaslicer-nonplanar
-git checkout 8500fcdccaa10b5099ac20d252af3a7c560046f1
+git checkout 40c05129f566f3aef354ef4f9a6b3761fc678365
 git apply /path/to/orca-nonplanar.patch
 ```
 
@@ -24,21 +24,17 @@ If the MPFR dependency stops because `makeinfo` is missing, touch its documentat
 (`doc/*.texi`, `doc/stamp-vti`, `doc/version.texi`, `doc/*.info` in the MPFR source folder) and run the command
 again.
 
-Generate the Xcode project, then build the app:
+Then build the app (`-i` keeps XQuartz out, see below):
 
 ```bash
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./build_release_macos.sh -s -a arm64 -T
-cd build/arm64
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project OrcaSlicer.xcodeproj build \
-  -configuration Release -parallelizeTargets -jobs 8 -target OrcaSlicer
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./build_release_macos.sh -s -a arm64 -i /opt/X11 -i /usr/X11R6
 ```
 
-The app is at `build/arm64/src/Release/OrcaSlicer.app`.
+The app is at `build/arm64/OrcaSlicer/OrcaSlicer.app`.
 
 **If XQuartz is installed:** CMake then links its OpenGL (`/opt/X11/lib/libGL.1.dylib`), and the app only starts on Macs
 with XQuartz. Keep it out of the wxWidgets dependency and the app by configuring both with
-`-DCMAKE_IGNORE_PATH="/usr/X11R6;/usr/X11R6/lib;/usr/X11R6/include;/opt/X11;/opt/X11/lib;/opt/X11/include"`. Check the
-result with `otool -L`: only system libraries may be listed with an absolute path.
+`-i /opt/X11 -i /usr/X11R6` as above. Check the result with `otool -L`: only system libraries may be listed with an absolute path.
 
 ## Tests
 

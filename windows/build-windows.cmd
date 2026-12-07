@@ -2,7 +2,7 @@
 REM ===========================================================================
 REM  OrcaSlicer Nonplanar - Windows build helper
 REM
-REM  Applies the nonplanar patches to an OrcaSlicer 2.4.2 checkout and builds it.
+REM  Applies the nonplanar patches to an OrcaSlicer 2.5.3 checkout and builds it.
 REM  Run this from the folder that contains your OrcaSlicer checkout, with the
 REM  patch repository next to it, or set the two paths below.
 REM
@@ -15,17 +15,13 @@ setlocal
 REM ---- paths (edit if needed) -----------------------------------------------
 if "%ORCA_SRC%"=="" set "ORCA_SRC=%~dp0..\..\orca-np"
 if "%PATCH_DIR%"=="" set "PATCH_DIR=%~dp0.."
-if "%CMAKE_BIN%"=="" set "CMAKE_BIN=C:\Program Files\CMake\bin"
-if "%PERL_BIN%"=="" set "PERL_BIN=C:\Strawberry\c\bin"
 
 REM ---- environment ----------------------------------------------------------
-set "PATH=%CMAKE_BIN%;%PERL_BIN%;%PATH%"
-set "CMAKE_POLICY_VERSION_MINIMUM=3.5"
-set "git_commit_hash=8500fcdccaa10b5099ac20d252af3a7c560046f1"
+set "git_commit_hash=40c05129f566f3aef354ef4f9a6b3761fc678365"
 
 if not exist "%ORCA_SRC%\version.inc" (
     echo OrcaSlicer source not found at "%ORCA_SRC%".
-    echo Set ORCA_SRC to your OrcaSlicer 2.4.2 checkout.
+    echo Set ORCA_SRC to your OrcaSlicer 2.5.3 checkout.
     exit /b 1
 )
 
@@ -54,5 +50,9 @@ if /I "%1"=="installer" (
     exit /b %errorlevel%
 )
 
-build_release_vs2022.bat %*
+if /I "%1"=="deps" (
+    call build_win.bat -d --arch x64 --deps-dir deps/build --msvc --msbuild
+    exit /b %errorlevel%
+)
+call build_win.bat -s -i --arch x64 --build-dir build --deps-dir deps/build --msvc --msbuild
 exit /b %errorlevel%

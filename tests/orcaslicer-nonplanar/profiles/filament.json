@@ -305,8 +305,107 @@
     "2"
   ],
   "is_custom_defined": "1",
-  "inherits": "Bambu PLA Matte @BBL A1M",
   "compatible_printers": [
     "Bambu Lab A1 mini 0.4 nozzle"
+  ],
+  "filament_extruder_compatibility": [
+    "0"
+  ],
+  "filament_cooling_before_tower": [
+    "0"
+  ],
+  "filament_preheat_temperature_delta": [
+    "0"
+  ],
+  "filament_dev_ams_drying_ams_limitations": [
+    "1",
+    "0"
+  ],
+  "filament_dev_ams_drying_heat_distortion_temperature": [
+    "45"
+  ],
+  "filament_dev_ams_drying_temperature": [
+    "45",
+    "45",
+    "45",
+    "45"
+  ],
+  "filament_dev_ams_drying_time": [
+    "12",
+    "12",
+    "12",
+    "12"
+  ],
+  "filament_dev_chamber_drying_bed_temperature": [
+    "70"
+  ],
+  "filament_dev_chamber_drying_time": [
+    "12.0"
+  ],
+  "filament_dev_drying_cooling_temperature": [
+    "45"
+  ],
+  "filament_dev_drying_softening_temperature": [
+    "50"
+  ],
+  "filament_flush_temp_fast": [
+    "0"
+  ],
+  "filament_metal_stickiness": [
+    "None"
+  ],
+  "filament_pre_cooling_temperature_nc": [
+    "0"
+  ],
+  "filament_prime_volume_nc": [
+    "60"
+  ],
+  "filament_ramming_travel_time_nc": [
+    "0"
+  ],
+  "filament_ramming_volumetric_speed_nc": [
+    "-1"
+  ],
+  "filament_retract_length_nc": [
+    "14"
+  ],
+  "filament_enable_overhang_speed": [
+    "1"
+  ],
+  "filament_overhang_1_4_speed": [
+    "0"
+  ],
+  "filament_overhang_2_4_speed": [
+    "50"
+  ],
+  "filament_overhang_3_4_speed": [
+    "30"
+  ],
+  "filament_overhang_4_4_speed": [
+    "10"
+  ],
+  "filament_overhang_totally_speed": [
+    "10"
+  ],
+  "filament_bridge_speed": [
+    "25"
+  ],
+  "filament_change_length": [
+    "10"
+  ],
+  "filament_ingredients_safe": "1",
+  "filament_emission_safe": "1",
+  "filament_contact_safe": "1",
+  "no_slow_down_for_cooling_on_outwalls": [
+    "0"
+  ],
+  "override_process_overhang_speed": [
+    "0"
+  ],
+  "cooling_slowdown_logic": [
+    "uniform_cooling"
+  ],
+  "cooling_perimeter_transition_distance": [
+    "10"
   ]
 }
