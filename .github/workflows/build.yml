@@ -78,7 +78,9 @@ jobs:
         if: ${{ steps.deps.outputs.cache-hit != 'true' }}
         working-directory: orca
         run: |
-          .\build_win.bat -d --arch x64 --deps-dir deps/build --msvc --msbuild
+          # Absolute path, as in OrcaSlicer's CI: the slicer configure does not find all deps with a relative one.
+          $deps = "$env:GITHUB_WORKSPACE/orca/deps/build".Replace('\', '/')
+          .\build_win.bat -d --arch x64 --deps-dir $deps --msvc --msbuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The batch file doesn't always pass errors on, so check the result.
           if (-not (Test-Path "deps/build/OrcaSlicer_dep/usr/local/include")) { throw "Dependencies were not built" }
@@ -94,7 +96,8 @@ jobs:
       - name: Build OrcaSlicer Nonplanar
         working-directory: orca
         run: |
-          .\build_win.bat -s --tests -i --arch x64 --build-dir build --deps-dir deps/build --msvc --msbuild
+          $deps = "$env:GITHUB_WORKSPACE/orca/deps/build".Replace('\', '/')
+          .\build_win.bat -s --tests -i --arch x64 --build-dir build --deps-dir $deps --msvc --msbuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "build\OrcaSlicer\orca-slicer.exe")) {
             Get-ChildItem "build\OrcaSlicer" -ErrorAction SilentlyContinue | Select-Object -First 30

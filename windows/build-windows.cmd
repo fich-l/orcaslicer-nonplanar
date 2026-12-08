@@ -51,8 +51,8 @@ if /I "%1"=="installer" (
 )
 
 if /I "%1"=="deps" (
-    call build_win.bat -d --arch x64 --deps-dir deps/build --msvc --msbuild
+    call build_win.bat -d --arch x64 --deps-dir "%CD%/deps/build" --msvc --msbuild
     exit /b %errorlevel%
 )
-call build_win.bat -s -i --arch x64 --build-dir build --deps-dir deps/build --msvc --msbuild
+call build_win.bat -s -i --arch x64 --build-dir build --deps-dir "%CD%/deps/build" --msvc --msbuild
 exit /b %errorlevel%

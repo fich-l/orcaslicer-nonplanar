@@ -41,8 +41,8 @@ git apply ..\windows\orca-nonplanar-windows.patch
 From the repository root (as in OrcaSlicer's own CI; `build_win.bat -h` lists all options):
 
 ```bat
-build_win.bat -d --arch x64 --deps-dir deps/build --msvc --msbuild                       :: dependencies, first time only
-build_win.bat -s -i --arch x64 --build-dir build --deps-dir deps/build --msvc --msbuild  :: OrcaSlicer itself
+build_win.bat -d --arch x64 --deps-dir "%CD%/deps/build" --msvc --msbuild                       :: dependencies, first time only
+build_win.bat -s -i --arch x64 --build-dir build --deps-dir "%CD%/deps/build" --msvc --msbuild  :: OrcaSlicer itself
 ```
 
 Result: `build\OrcaSlicer\orca-slicer.exe`
