@@ -3689,16 +3689,17 @@ index 00000000..5071ff1f
 +#endif // slic3r_NonplanarSchedule_hpp_
 diff --git a/src/libslic3r/NonplanarSurface.cpp b/src/libslic3r/NonplanarSurface.cpp
 new file mode 100644
-index 00000000..589b292b
+index 0000000000000000000000000000000000000000..8d3528bc72517963d8b5a209bd0030bc60563657
 --- /dev/null
 +++ b/src/libslic3r/NonplanarSurface.cpp
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,290 @@
 +#include "NonplanarSurface.hpp"
 +#include "Exception.hpp"
 +
 +#include <algorithm>
 +#include <cstdio>
 +#include <limits>
++#include <vector>
 +#include <boost/log/trivial.hpp>
 +
 +namespace Slic3r {
@@ -3875,13 +3876,18 @@ index 00000000..589b292b
 +void
 +NonplanarSurface::mark_neighbor_surfaces(int id)
 +{
-+    //if already marked return
-+    if(this->mesh.find(id) == this->mesh.end() || this->mesh[id].marked == true) return;
-+    //mark this facet
-+    this->mesh[id].marked = true;
-+    //mark all neighbors
-+    for(int j = 0; j < 3; j++) {
-+        this->mark_neighbor_surfaces(this->mesh[id].neighbor[j]);
++    // Use an explicit stack: recursive traversal can overflow the call stack
++    // on finely tessellated surfaces.
++    std::vector<int> pending { id };
++    while (!pending.empty()) {
++        const int current = pending.back();
++        pending.pop_back();
++        auto it = this->mesh.find(current);
++        if (it == this->mesh.end() || it->second.marked)
++            continue;
++        it->second.marked = true;
++        for (int j = 0; j < 3; ++j)
++            pending.push_back(it->second.neighbor[j]);
 +    }
 +}
 +
