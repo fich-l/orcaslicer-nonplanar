@@ -6017,3 +6017,81 @@ index 3af5ce9d..e39dd8c9 100644
  string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)"
         SoftFever_VERSION_MATCH ${SoftFever_VERSION})
  set(ORCA_VERSION_MAJOR ${CMAKE_MATCH_1})
+diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
+index 26b08855ba..82834b439c 100644
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -4930,6 +4930,7 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+                 // and export G-code into file.
+                 tool_ordering.cal_most_used_extruder(print.config());
+                 m_printed_objects.emplace_back(&object);
++                m_deferral_tool_ordering = &tool_ordering;
+                 this->process_layers(print, tool_ordering, collect_layers_to_print(object, print.config().belt_printer.value), *print_object_instance_sequential_active - object.instances().data(), file,
+                                      prime_extruder);
+                 {
+@@ -5013,6 +5014,7 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+             // Process all layers of all objects (non-sequential mode) with a parallel pipeline:
+             // Generate G-code, run the filters (vase mode, cooling buffer), run the G-code analyser
+             // and export G-code into file.
++            m_deferral_tool_ordering = &tool_ordering;
+             this->process_layers(print, tool_ordering, print_object_instances_ordering, layers_to_print, file);
+             {
+                 //save the flush statitics stored in tool ordering
+@@ -5037,9 +5039,15 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+     // Deferred material must have been emitted in its slot.  Anything left
+     // would be silently missing from the print.
+     for (const auto &[key, queue] : m_deferred_extrusions)
+-        if (! queue.empty())
++        if (! queue.empty()) {
++            std::string detail;
++            for (size_t i = 0; i < queue.size() && i < 6; ++ i)
++                detail += " [slot " + std::to_string(queue[i].slot) + " from layer " + std::to_string(queue[i].source_layer) +
++                          " filament " + std::to_string(queue[i].extruder + 1) + "]";
++            BOOST_LOG_TRIVIAL(error) << "Nonplanar: unwritten moved extrusions:" << detail;
+             throw_nonplanar_internal("", std::to_string(queue.size()) + " moved extrusions were never written",
+                 key.first != nullptr ? key.first->id().id : 0);
++        }
+ 
+     //BBS: the last retraction
+     // Write end commands to file.
+@@ -9327,11 +9335,26 @@ std::string GCode::emit_deferred_after_layer(const PrintObject &print_object, un
+     // remaining slots follow in ascending order.
+     const int  slot = 2 * int(m_deferral_layer_id) + 1;
+     const bool last = m_deferral_layer_id == print_object.layers().back()->id();
++    // The plan orders material by height only, not by filament: material of a filament
++    // can be planned after a layer that filament does not print (e.g. the top of a
++    // two-colour inlay deferred past the layer where the inlay ends).  Such material is
++    // written at this filament's next turn on this object; on its last turn (no later
++    // layer uses it) everything still queued for it is written now, as late as possible.
++    bool used_later = false;
++    if (m_deferral_tool_ordering != nullptr && m_deferral_layer_id < print_object.layers().size()) {
++        const double z = print_object.layers()[m_deferral_layer_id]->print_z;
++        for (const LayerTools &lt : m_deferral_tool_ordering->layer_tools())
++            if (lt.print_z > z + EPSILON && std::find(lt.extruders.begin(), lt.extruders.end(), extruder_id) != lt.extruders.end()) {
++                used_later = true;
++                break;
++            }
++    } else
++        used_later = true;
+     auto it = m_deferred_extrusions.find(m_deferral_key);
+     while (it != m_deferred_extrusions.end()) {
+         int next = std::numeric_limits<int>::max();
+         for (const DeferredExtrusion &d : it->second)
+-            if (d.extruder == extruder_id && (d.slot == slot || (last && d.slot > slot)))
++            if (d.extruder == extruder_id && (d.slot <= slot || last || ! used_later))
+                 next = std::min(next, d.slot);
+         if (next == std::numeric_limits<int>::max())
+             break;
+diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
+index 8bf70692b8..e702127edd 100644
+--- a/src/libslic3r/GCode.hpp
++++ b/src/libslic3r/GCode.hpp
+@@ -919,6 +919,8 @@ protected:
+     std::map<std::pair<const PrintObject*, size_t>, std::vector<DeferredExtrusion>> m_deferred_extrusions;
+     const NonplanarDeferral            *m_deferral_plan { nullptr };
+     std::pair<const PrintObject*, size_t> m_deferral_key { nullptr, 0 };
++    // Filaments per print height, to tell whether a filament still prints later.
++    ToolOrdering                       *m_deferral_tool_ordering { nullptr };
+     size_t                              m_deferral_layer_id { 0 };
+     const PrintRegion                  *m_current_region { nullptr };
+     // Travels to, between and away from deferred material are lifted above
