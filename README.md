@@ -30,7 +30,7 @@ Community test results with the nonplanar test prints (12°, 5 mm):
 | Bambu Lab X1C | Prusa MINI+ |
 | Bambu Lab X2D | |
 | Bambu Lab H2D | |
-| Flashforge AD5C | |
+| Flashforge AD5C, Creator 5 | |
 | Elegoo Centauri Carbon 2 | |
 | Elegoo Centauri Carbon 2 Combo | |
 | Prusa MK4S | |
