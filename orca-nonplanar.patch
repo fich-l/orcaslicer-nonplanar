@@ -1,8 +1,16 @@
 diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
-index 92c739b8..fee2d7ab 100644
+index 92c739b8..dcd3e60d 100644
 --- a/src/libslic3r/CMakeLists.txt
 +++ b/src/libslic3r/CMakeLists.txt
-@@ -404,6 +404,12 @@ set(lisbslic3r_sources
+@@ -276,6 +276,7 @@ set(lisbslic3r_sources
+     GCode/GCodeStatistics.hpp
+     GCode/ElegooGCodeProcessorHelper.cpp
+     GCode.hpp
++    GCode/NonplanarEmission.hpp
+     GCode/PchipInterpolatorHelper.cpp
+     GCode/PchipInterpolatorHelper.hpp
+     GCode/PressureEqualizer.cpp
+@@ -404,6 +405,12 @@ set(lisbslic3r_sources
      PlaceholderParser.hpp
      Platform.cpp
      Platform.hpp
@@ -330,7 +338,7 @@ index d2d6bfb0..5d7ab221 100644
      }
  
 diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
-index f819b13e..26b08855 100644
+index f819b13e..4aa6ed01 100644
 --- a/src/libslic3r/GCode.cpp
 +++ b/src/libslic3r/GCode.cpp
 @@ -33,6 +33,7 @@
@@ -341,7 +349,15 @@ index f819b13e..26b08855 100644
  #include "Exception.hpp"
  #include "LifecycleEvents.hpp"
  #include "ExtrusionEntity.hpp"
-@@ -200,6 +201,182 @@ std::optional<Vec2d> emitted_xy_after_gcode(const std::string &gcode, const Vec2
+@@ -53,6 +54,7 @@
+ #include "libslic3r/format.hpp"
+ #include "Time.hpp"
+ #include "GCode/ExtrusionProcessor.hpp"
++#include "GCode/NonplanarEmission.hpp"
+ #include <Eigen/Geometry>
+ #include <Shiny/ShinyMacros.h>
+ #include <algorithm>
+@@ -200,6 +202,182 @@ std::optional<Vec2d> emitted_xy_after_gcode(const std::string &gcode, const Vec2
  
  } // namespace
  
@@ -524,7 +540,60 @@ index f819b13e..26b08855 100644
      //! macro used to mark string used at localization,
      //! return same string
  #define L(s) (s)
-@@ -3461,6 +3638,21 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+@@ -701,13 +879,25 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
+             // Replace the stored first point with the actual nozzle position,
+             // including any loop clipping or Wipe on loop move.
+             Polyline wipe_path;
+-            wipe_path.append(gcodegen.last_pos());
+-            wipe_path.append(
+-                this->path.points.begin() + 1,
+-                this->path.points.end()
+-            );
++            // Nonplanar: the wipe keeps the heights of the extrusion it follows.
++            Polyline3 wipe_path_3d;
++            const double z_offset = gcodegen.config().z_offset.value;
++            if (this->has_heights()) {
++                const Point start = gcodegen.last_pos();
++                wipe_path_3d.points.emplace_back(start.x(), start.y(), scaled<coord_t>(gcodegen.writer().get_position().z() - z_offset));
++                wipe_path_3d.points.insert(wipe_path_3d.points.end(), this->path_3d.points.begin() + 1, this->path_3d.points.end());
++                wipe_path_3d = sub_polyline(wipe_path_3d, 0., wipe_dist);
++                if (wipe_path_3d.is_valid())
++                    wipe_path = wipe_path_3d.to_polyline();
++            } else {
++                wipe_path.append(gcodegen.last_pos());
++                wipe_path.append(
++                    this->path.points.begin() + 1,
++                    this->path.points.end()
++                );
+ 
+-            wipe_path.clip_end(wipe_path.length() - wipe_dist);
++                wipe_path.clip_end(wipe_path.length() - wipe_dist);
++            }
+ 
+             // subdivide the retraction in segments
+             if (!wipe_path.empty()) {
+@@ -728,9 +918,20 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
+ 
+                 // Orca: set speed once because wipe_speed is constant for all segments.
+                 gcode += gcodegen.writer().set_speed(_wipe_speed * 60, "", cooling_mark);
++                size_t point_idx = 0;
+                 for (const Line& line : wipe_path.lines()) {
+                     double segment_length = line.length();
+                     double dE = length * (segment_length / wipe_dist);
++                    ++ point_idx;
++                    if (wipe_path_3d.is_valid()) {
++                        const Vec2d xy = gcodegen.point_to_gcode(line.b);
++                        gcode += gcodegen.writer().extrude_to_xyz(
++                            Vec3d(xy.x(), xy.y(), unscale<double>(wipe_path_3d.points[point_idx].z()) + z_offset),
++                            -dE,
++                            "wipe and retract"
++                        );
++                        continue;
++                    }
+                     gcode += gcodegen.writer().extrude_to_xy(
+                         gcodegen.point_to_gcode(line.b),
+                         -dE,
+@@ -3461,6 +3662,21 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
      m_last_height  = 0.f;
      m_last_layer_z = 0.f;
      m_max_layer_z  = 0.f;
@@ -546,7 +615,7 @@ index f819b13e..26b08855 100644
      m_last_width = 0.f;
      m_last_layer_accumulated_mass = 0.0;
      m_is_role_based_fan_on.fill(false);
-@@ -4261,6 +4453,11 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+@@ -4261,6 +4477,11 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
          file.write_format("; HEADER_BLOCK_START\n");
          // Write information on the generator.
          file.write_format("; generated by %s on %s\n", Slic3r::header_slic3r_generated().c_str(), Slic3r::Utils::local_timestamp().c_str());
@@ -558,7 +627,7 @@ index f819b13e..26b08855 100644
          if (is_bbl_printers)
              file.write_format(";%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Estimated_Printing_Time_Placeholder).c_str());
          //BBS: total layer number
-@@ -4837,6 +5034,13 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
+@@ -4837,6 +5058,13 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
                  file.write(m_wipe_tower->finalize(*this));
          }
      }
@@ -572,7 +641,7 @@ index f819b13e..26b08855 100644
      //BBS: the last retraction
      // Write end commands to file.
      file.write(this->retract(false, true));
-@@ -6524,6 +6728,15 @@ std::string GCode::generate_timelapse_gcode(const Print &print, coordf_t print_z
+@@ -6524,6 +6752,15 @@ std::string GCode::generate_timelapse_gcode(const Print &print, coordf_t print_z
  {
      if (!m_writer.filament())
          return {};
@@ -588,7 +657,7 @@ index f819b13e..26b08855 100644
  
      std::string timelapse_gcode;
      if (!print.config().time_lapse_gcode.value.empty()) {
-@@ -7687,6 +7900,16 @@ LayerResult GCode::process_layer(
+@@ -7687,6 +7924,16 @@ LayerResult GCode::process_layer(
                  // checking anything here.
                  m_extrusion_quality_estimator.set_current_object(&instance_to_print.print_object);
  
@@ -605,7 +674,7 @@ index f819b13e..26b08855 100644
                  // When starting a new object, use the external motion planner for the first travel move.
                  const Point &offset = instance_to_print.print_object.instances()[instance_to_print.instance_id].shift;
                  std::pair<const PrintObject*, Point> this_object_copy(&instance_to_print.print_object, offset);
-@@ -7770,6 +7993,21 @@ LayerResult GCode::process_layer(
+@@ -7770,6 +8017,21 @@ LayerResult GCode::process_layer(
                              island_order.emplace_back(i);
                      }
                  }
@@ -627,7 +696,7 @@ index f819b13e..26b08855 100644
                  for (size_t island_idx : island_order) {
                      ObjectByExtruder::Island &island = islands[island_idx];
                      const auto& by_region_specific = is_anything_overridden ? island.by_region_per_copy(by_region_per_copy_cache, static_cast<unsigned int>(instance_to_print.instance_id), extruder_id, print_wipe_extrusions != 0) : island.by_region;
-@@ -7810,6 +8048,8 @@ LayerResult GCode::process_layer(
+@@ -7810,6 +8072,8 @@ LayerResult GCode::process_layer(
                      // ironing
                      gcode += this->extrude_infill(print,by_region_specific, true);
                  }
@@ -636,7 +705,7 @@ index f819b13e..26b08855 100644
  
                  if (this->config().gcode_label_objects) {
                      gcode += std::string("; stop printing object ") +
-@@ -8108,7 +8348,6 @@ LayerResult GCode::process_layer(
+@@ -8108,7 +8372,6 @@ LayerResult GCode::process_layer(
                          gcode += this->extrude_infill(print, by_region_specific, true);
                      }
                  }
@@ -644,7 +713,15 @@ index f819b13e..26b08855 100644
                  // --- Shared support ---
                  if (instance_to_print.object_by_extruder.support && !instance_to_print.object_by_extruder.support->empty()) {
                      if (use_per_volume) {
-@@ -8483,6 +8722,7 @@ std::string GCode::preamble()
+@@ -8463,6 +8726,7 @@ void GCode::set_origin(const Vec2d &pointf)
+     );
+     m_last_pos += translate;
+     m_wipe.path.translate(translate.to_point());
++    m_wipe.path_3d.translate(translate);
+     m_origin = pointf;
+ }
+ 
+@@ -8483,6 +8747,7 @@ std::string GCode::preamble()
  std::string GCode::change_layer(coordf_t print_z)
  {
      std::string gcode;
@@ -652,21 +729,26 @@ index f819b13e..26b08855 100644
      if (m_layer_count > 0)
          // Increment a progress bar indicator.
          gcode += m_writer.update_progress(++ m_layer_index, m_layer_count);
-@@ -8567,7 +8807,12 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
+@@ -8567,9 +8832,17 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
      // or, if `start_point` is specified, start the loop at point closest to it
      Point last_pos = start_point ? *start_point : this->last_pos();
      float seam_overhang = std::numeric_limits<float>::lowest();
 -    if (!m_config.spiral_mode && description == "perimeter") {
 +    // Nonplanar: a conformal loop keeps its projected heights; no scarf
-+    // seam, no wipe and no inward move (unchecked moves beside material).
++    // seam and no inward move (unchecked moves beside material).  It wipes
++    // along itself at its own heights.
 +    const bool conformal_loop = has_nonplanar_source(loop);
 +    if (m_loop_seam_placed) {
 +        // Deferred loop: seam placed in its own layer, see defer_planar_material().
 +    } else if (!m_config.spiral_mode && description == "perimeter") {
          assert(m_layer != nullptr);
          m_seam_placer.place_seam(m_layer, loop, last_pos, seam_overhang);
++        if (conformal_loop)
++            move_start_out_of_tip(loop);
      } else
-@@ -8579,7 +8824,8 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
+         loop.split_at(last_pos, false);
+ 
+@@ -8579,7 +8852,8 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
      // axis into the previous layer's wall at the seam (0.28 mm at 45 degrees per
      // 0.2 mm layer); with an aligned seam that ram repeats at the same spot on
      // every layer and knocks the part loose.
@@ -676,7 +758,7 @@ index f819b13e..26b08855 100644
          !m_config.spiral_mode && !m_config.belt_printer.value &&
          (loop.role() == erExternalPerimeter || (loop.role() == erPerimeter && m_config.seam_slope_inner_walls)) &&
          layer_id() > 0;
-@@ -8625,7 +8871,7 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
+@@ -8625,7 +8899,7 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
      // If region perimeters size not greater than or equal to 2, then skip the wipe inside move as we will extrude in mid air
      // as no neighbouring perimeter exists. If an internal perimeter exists, we should find 2 perimeters touching the de-retraction point
      // 1 - the currently printed external perimeter and 2 - the neighbouring internal perimeter.
@@ -685,7 +767,7 @@ index f819b13e..26b08855 100644
          const bool is_full_loop_ccw = loop.polygon().is_counter_clockwise();
          bool is_hole_loop = (loop.loop_role() & ExtrusionLoopRole::elrHole) != 0;
          const double nozzle_diam = nozzle_diameter;
-@@ -8783,13 +9029,15 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
+@@ -8783,13 +9057,19 @@ std::string GCode::extrude_loop(const ExtrusionLoop&                       loop_
      const bool is_ccw = loop.is_counter_clockwise();
  
      std::optional<Point> wipe_on_loops_dest;
@@ -698,19 +780,28 @@ index f819b13e..26b08855 100644
      // Orca: store loop paths in print order because inward offsets use this orientation.
 -    if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
 +    if (conformal_loop || m_emitting_deferred) {
-+        m_wipe.reset_path();
++        Polyline3 again;
++        if (std::all_of(paths.begin(), paths.end(), path_has_absolute_z))
++            for (const ExtrusionPath &path : paths)
++                again.points.insert(again.points.end(), path.polyline.points.begin(), path.polyline.points.end());
++        this->store_wipe_3d(std::move(again));
 +    } else if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
          m_wipe.update_path(paths);
  
          // A loop's role is its first path's role. An overhanging start must
-@@ -8885,18 +9133,225 @@ std::string GCode::extrude_multi_path(const ExtrusionMultiPath& multipath, const
+@@ -8885,18 +9165,261 @@ std::string GCode::extrude_multi_path(const ExtrusionMultiPath& multipath, const
      }
  
      // Orca: multipath wipes retrace the extrusion in reverse order.
 -    if (m_wipe.enable && FILAMENT_CONFIG(wipe))
-+    if (has_nonplanar_source(multipath) || m_emitting_deferred)
-+        m_wipe.reset_path();
-+    else if (m_wipe.enable && FILAMENT_CONFIG(wipe))
++    if (has_nonplanar_source(multipath) || m_emitting_deferred) {
++        Polyline3 back;
++        if (std::all_of(multipath.paths.begin(), multipath.paths.end(), path_has_absolute_z))
++            for (const ExtrusionPath &path : multipath.paths)
++                back.points.insert(back.points.end(), path.polyline.points.begin(), path.polyline.points.end());
++        back.reverse();
++        this->store_wipe_3d(std::move(back));
++    } else if (m_wipe.enable && FILAMENT_CONFIG(wipe))
          m_wipe.update_path(multipath.paths, true);
  
      return gcode;
@@ -718,9 +809,7 @@ index f819b13e..26b08855 100644
  
 +void GCode::queue_advanced_conformal(const Print &print)
 +{
-+    for (const auto &entry : m_nonplanar_deferral) {
-+        const PrintObject       *object = entry.first;
-+        const NonplanarDeferral &plan   = entry.second;
++    for (const auto &[object, plan] : m_nonplanar_deferral) {
 +        if (plan.advanced_paths == 0)
 +            continue;
 +        for (const Layer *layer : object->layers()) {
@@ -728,35 +817,44 @@ index f819b13e..26b08855 100644
 +            for (const LayerRegion *layerm : layer->regions()) {
 +                const PrintRegion &region = print.get_print_region(layerm->region().print_region_id());
 +                auto queue_paths = [&](const ExtrusionEntitiesPtr &entities, const std::string &description, FlowRole role) {
-+                    std::vector<const ExtrusionPath*> paths;
++                    // Paths by entity: the pieces of one loop are ordered together.
++                    std::vector<std::vector<const ExtrusionPath*>> units;
 +                    std::function<void(const ExtrusionEntity*)> collect = [&](const ExtrusionEntity *e) {
-+                        if (auto *path = dynamic_cast<const ExtrusionPath*>(e)) paths.push_back(path);
-+                        else if (auto *loop = dynamic_cast<const ExtrusionLoop*>(e)) for (const ExtrusionPath &q : loop->paths) paths.push_back(&q);
-+                        else if (auto *multi = dynamic_cast<const ExtrusionMultiPath*>(e)) for (const ExtrusionPath &q : multi->paths) paths.push_back(&q);
++                        if (auto *path = dynamic_cast<const ExtrusionPath*>(e)) units.push_back({ path });
++                        else if (auto *loop = dynamic_cast<const ExtrusionLoop*>(e)) { units.emplace_back(); for (const ExtrusionPath &q : loop->paths) units.back().push_back(&q); }
++                        else if (auto *multi = dynamic_cast<const ExtrusionMultiPath*>(e)) { units.emplace_back(); for (const ExtrusionPath &q : multi->paths) units.back().push_back(&q); }
 +                        else if (auto *c = dynamic_cast<const ExtrusionEntityCollection*>(e)) for (const ExtrusionEntity *child : c->entities) collect(child);
 +                    };
 +                    for (const ExtrusionEntity *e : entities)
 +                        collect(e);
-+                    for (const ExtrusionPath *path : paths) {
-+                        if (! path->nonplanar_source)
-+                            continue;
-+                        bool reversed = false;
-+                        const auto *path_plan = plan.find(layer->id(), path->source_path_id, path->polyline, reversed);
-+                        if (path_plan == nullptr)
-+                            continue;
-+                        for (const auto &[slot, a, b] : plan_pieces(*path_plan, reversed, polyline_length_scaled(path->polyline))) {
-+                            if (slot >= base)
++                    for (const std::vector<const ExtrusionPath*> &paths : units) {
++                        std::map<int, std::vector<ExtrusionPath>> by_slot;
++                        for (const ExtrusionPath *path : paths) {
++                            if (! path->nonplanar_source)
 +                                continue;
-+                            Polyline3 piece = sub_polyline(path->polyline, a, b);
-+                            if (piece.points.size() < 2)
++                            bool reversed = false;
++                            const auto *path_plan = plan.find(layer->id(), path->source_path_id, path->polyline, reversed);
++                            if (path_plan == nullptr)
 +                                continue;
-+                            double zmin = std::numeric_limits<double>::max();
-+                            for (const Point3 &q : piece.points)
-+                                zmin = std::min(zmin, unscale<double>(q.z()));
-+                            for (size_t instance = 0; instance < object->instances().size(); ++ instance)
-+                                m_deferred_extrusions[{ object, instance }].push_back({ slot, base, zmin, layer->id(), layer->print_z,
-+                                    std::make_shared<ExtrusionPath>(piece, *path), description, -1., &region,
-+                                    unsigned(std::max(0, int(region.extruder(role)) - 1)) });
++                            for (const auto &[slot, a, b] : plan_pieces(*path_plan, reversed, polyline_length_scaled(path->polyline))) {
++                                if (slot >= base)
++                                    continue;
++                                Polyline3 piece = sub_polyline(path->polyline, a, b);
++                                if (piece.points.size() >= 2)
++                                    by_slot[slot].emplace_back(std::move(piece), *path);
++                            }
++                        }
++                        for (auto &[slot, pieces] : by_slot) {
++                            start_after_gap(pieces);
++                            for (const ExtrusionPath &piece : pieces) {
++                                double zmin = std::numeric_limits<double>::max();
++                                for (const Point3 &q : piece.polyline.points)
++                                    zmin = std::min(zmin, unscale<double>(q.z()));
++                                for (size_t instance = 0; instance < object->instances().size(); ++ instance)
++                                    m_deferred_extrusions[{ object, instance }].push_back({ slot, base, zmin, layer->id(), layer->print_z,
++                                        std::make_shared<ExtrusionPath>(piece), description, -1., &region,
++                                        unsigned(std::max(0, int(region.extruder(role)) - 1)) });
++                            }
 +                        }
 +                    }
 +                };
@@ -765,6 +863,21 @@ index f819b13e..26b08855 100644
 +            }
 +        }
 +    }
++}
++
++void GCode::store_wipe_3d(Polyline3 path)
++{
++    m_wipe.reset_path();
++    if (! m_wipe.enable || m_writer.filament() == nullptr)
++        return;
++    const size_t filament = get_filament_config_index(int(m_writer.filament()->id()));
++    if (! m_config.wipe.get_at(filament))
++        return;
++    path = sub_polyline(path, 0., scaled<double>(m_config.wipe_distance.get_at(filament)));
++    if (! path.is_valid())
++        return;
++    m_wipe.path    = path.to_polyline();
++    m_wipe.path_3d = std::move(path);
 +}
 +
 +bool GCode::defer_planar_material(const ExtrusionEntity &entity, const std::string &description, double speed, std::string &gcode)
@@ -817,6 +930,8 @@ index f819b13e..26b08855 100644
 +                m_seam_placer.place_seam(m_layer, *loop, this->last_pos(), seam_overhang);
 +            else
 +                loop->split_at(this->last_pos(), false);
++            if (has_nonplanar_source(*loop) && ! m_config.spiral_mode && description == "perimeter")
++                move_start_out_of_tip(*loop);
 +            for (ExtrusionPath &path : loop->paths) at_height(path);
 +        } else if (auto *multi = dynamic_cast<ExtrusionMultiPath*>(unit.get())) {
 +            for (ExtrusionPath &path : multi->paths) at_height(path);
@@ -835,6 +950,7 @@ index f819b13e..26b08855 100644
 +
 +    // A refined wall loop: emitted as pieces by slot.
 +    std::vector<ExtrusionPath> keep;
++    std::map<int, std::vector<ExtrusionPath>> moved;
 +    for (const Planned &item : planned) {
 +        const ExtrusionPath &path = *item.path;
 +        if (item.plan == nullptr) {
@@ -850,9 +966,15 @@ index f819b13e..26b08855 100644
 +            if (piece_slot == base)
 +                keep.emplace_back(std::move(piece), path);
 +            else
-+                queue(std::make_shared<ExtrusionPath>(std::move(piece), path), piece_slot);
++                moved[piece_slot].emplace_back(std::move(piece), path);
 +        }
 +    }
++    for (auto &[piece_slot, pieces] : moved) {
++        start_after_gap(pieces);
++        for (ExtrusionPath &piece : pieces)
++            queue(std::make_shared<ExtrusionPath>(std::move(piece)), piece_slot);
++    }
++    start_after_gap(keep);
 +    for (ExtrusionPath &path : keep)
 +        gcode += this->extrude_path(path, description, speed);
 +    return true;
@@ -930,20 +1052,32 @@ index f819b13e..26b08855 100644
      if (const ExtrusionPath* path = dynamic_cast<const ExtrusionPath*>(&entity))
          return this->extrude_path(*path, description, speed);
      else if (const ExtrusionMultiPath* multipath = dynamic_cast<const ExtrusionMultiPath*>(&entity))
-@@ -8915,7 +9370,11 @@ std::string GCode::extrude_path(const ExtrusionPath& path, const std::string& de
+@@ -8914,8 +9437,23 @@ std::string GCode::extrude_path(const ExtrusionPath& path, const std::string& de
+     m_multi_flow_segment_path_pa_set = false;
      m_multi_flow_segment_path_average_mm3_per_mm = 0;
      //    description += ExtrusionEntity::role_to_string(path.role());
++    const bool own_heights = path.nonplanar_source || m_emitting_deferred;
++    // The travel to the path drops the stored wipe.
++    const Polyline3 printed_before = own_heights ? m_wipe.path_3d : Polyline3();
      std::string gcode = this->_extrude(path, description, speed);
 -    if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
-+    if (path.nonplanar_source || m_emitting_deferred) {
-+        // A conformal path keeps its projected heights; no 2D wipe along it
-+        // (nor along deferred material, see m_emitting_deferred).
-+        m_wipe.reset_path();
++    if (own_heights) {
++        // A conformal path keeps its projected heights and deferred material its layer height:
++        // wipe back along the path itself.  Ironing leaves nothing to wipe.
++        Polyline3 back;
++        if (path.role() != erIroning && path_has_absolute_z(path)) {
++            back.points.assign(path.polyline.points.rbegin(), path.polyline.points.rend());
++            // A cut path goes on where its last piece ended; the wipe may run over both.
++            if (! printed_before.points.empty() &&
++                (printed_before.points.front().to_point() - back.points.back().to_point()).cast<double>().norm() <= scaled<double>(0.05))
++                back.points.insert(back.points.end(), printed_before.points.begin() + 1, printed_before.points.end());
++        }
++        this->store_wipe_3d(std::move(back));
 +    } else if (m_wipe.enable && FILAMENT_CONFIG(wipe)) {
          m_wipe.reset_path();
          m_wipe.path = path.polyline.to_polyline();
          if (is_tree(this->config().support_type) && is_support(path.role())) {
-@@ -8949,6 +9408,12 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
+@@ -8949,6 +9487,12 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
                  : (m_config.is_infill_first == is_infill_first);
              if (!should_print) continue;
  
@@ -956,7 +1090,7 @@ index f819b13e..26b08855 100644
              // Build the printed prefix once in emission order, scoped to this
              // region. Disabled or zero-length wipes need no support geometry.
              std::optional<WipeInwardSupport> wipe_support;
-@@ -8983,7 +9448,7 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
+@@ -8983,7 +9527,7 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
                      if (!waits_for_infill(ee))
                          wipe_support->append(*ee);
  
@@ -965,7 +1099,7 @@ index f819b13e..26b08855 100644
                  if (defer_unsupported && waits_for_infill(ee) != unsupported_loops_only)
                      continue;
                  gcode += this->extrude_entity(*ee, "perimeter", -1., region.perimeters,
-@@ -9011,22 +9476,34 @@ std::string GCode::extrude_infill(const Print &print, const std::vector<ObjectBy
+@@ -9011,22 +9555,36 @@ std::string GCode::extrude_infill(const Print &print, const std::vector<ObjectBy
                      extrusions.emplace_back(ee);
              if (! extrusions.empty()) {
                  m_config.apply(print.get_print_region(&region - &by_region.front()).config());
@@ -998,6 +1132,8 @@ index f819b13e..26b08855 100644
 +                    group_begin = group_end;
 +                    reversed.clear();
 +                    chain_and_reorder_extrusion_entities(group, m_last_pos.to_point(), reversed);
++                    std::vector<std::unique_ptr<ExtrusionEntity>> gap_fill;
++                    start_gap_fill_wide(group, gap_fill);
 +                    // The reversed copies are in chain order.
 +                    auto next_reversed = reversed.begin();
 +                    for (const ExtrusionEntity *fill : group) {
@@ -1016,7 +1152,7 @@ index f819b13e..26b08855 100644
                  }
              }
          }
-@@ -9185,6 +9662,9 @@ void GCode::GCodeOutputStream::write_format(const char* format, ...)
+@@ -9185,6 +9743,9 @@ void GCode::GCodeOutputStream::write_format(const char* format, ...)
  
  bool GCode::_needSAFC(const ExtrusionPath &path)
  {
@@ -1026,7 +1162,7 @@ index f819b13e..26b08855 100644
      if (!m_small_area_infill_flow_compensator || !m_config.small_area_infill_flow_compensation.value)
          return false;
  
-@@ -9367,6 +9847,43 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9367,6 +9928,43 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
          }
      }
  
@@ -1070,7 +1206,7 @@ index f819b13e..26b08855 100644
      const ExtrusionPathSloped* sloped = dynamic_cast<const ExtrusionPathSloped*>(&path);
  
      const auto get_sloped_z = [&sloped, this](double z_ratio) {
-@@ -9383,13 +9900,16 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9383,13 +9981,16 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
      // path is 2D. But in slope lift case, lift z is done in travel_to function.
      // Add m_need_change_layer_lift_z when change_layer in case of no lift if m_last_pos is equal to path.first_point() by chance
      Point first_point = path.first_point();
@@ -1088,7 +1224,7 @@ index f819b13e..26b08855 100644
          } else if (path.z_contoured && !path.polyline.lines().empty()) {
              z = unscale_(path.polyline.lines().begin()->a.z()) + m_nominal_z;
          }
-@@ -9400,7 +9920,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9400,7 +10001,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
          m_belt_travel_target = nullptr;
  
          // Orca: ensure Z matches planned layer height
@@ -1097,7 +1233,7 @@ index f819b13e..26b08855 100644
              const std::string z_sync_comment = _last_pos_undefined ?
                  "ensure Z matches planned layer height" : ""; // no comment for normal layer-Z lift
              gcode += this->writer().travel_to_z(m_nominal_z, z_sync_comment, true);
-@@ -9416,7 +9936,11 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9416,7 +10017,11 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
              gcode += m_writer.travel_to_z(first_z, "set Z for contouring", true);
          }
      }
@@ -1110,7 +1246,7 @@ index f819b13e..26b08855 100644
          double current_z = m_writer.get_position().z();
          if (GCodeFormatter::quantize_xyz(current_z, m_config.high_precision_gcode.value) !=
              GCodeFormatter::quantize_xyz(m_nominal_z, m_config.high_precision_gcode.value)) {
-@@ -9503,7 +10027,10 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9503,7 +10108,10 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
      _mm3_per_mm *= filament_flow_ratio;
  
      if (path.role() == erTopSolidInfill) {
@@ -1122,7 +1258,7 @@ index f819b13e..26b08855 100644
      } else if (path.role() == erBottomSurface) {
          _mm3_per_mm *= m_config.bottom_solid_infill_flow_ratio;
      } else if (path.role() == erInternalBridgeInfill) {
-@@ -9600,6 +10127,12 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9600,6 +10208,12 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
  
      if (speed == 0)
          speed = filament_max_volumetric_speed / _mm3_per_mm;
@@ -1135,7 +1271,7 @@ index f819b13e..26b08855 100644
      // Use the belt-aware effective layer index when on a belt printer so
      // the speed fade tracks perpendicular distance from the plane on
      // belt printers; otherwise this falls back to the slicing layer id.
-@@ -9718,7 +10251,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -9718,7 +10332,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
      const bool need_overhang_detection = NOZZLE_CONFIG(enable_overhang_speed) ||
          (FILAMENT_CONFIG(enable_overhang_bridge_fan) && m_enable_cooling_markers);
  
@@ -1144,7 +1280,7 @@ index f819b13e..26b08855 100644
          (is_bridge(path.role()) || is_perimeter(path.role()))) {
              bool is_external = is_external_perimeter(path.role());
              double ref_speed   = is_external ? NOZZLE_CONFIG(outer_wall_speed) : NOZZLE_CONFIG(inner_wall_speed);
-@@ -10080,7 +10613,21 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -10080,7 +10694,21 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
              }
              // BBS: use G1 if not enable arc fitting or has no arc fitting result or in spiral_mode mode or we are doing sloped extrusion
              // Attention: G2 and G3 is not supported in spiral_mode mode
@@ -1167,7 +1303,7 @@ index f819b13e..26b08855 100644
                  double path_length = 0.;
                  double total_length = sloped == nullptr ? 0. : path.polyline.length() * SCALING_FACTOR;
                  double saved_z      = m_writer.get_position().z();
-@@ -10357,6 +10904,19 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
+@@ -10357,6 +10985,19 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
        m_last_notgapfill_extrusion_role = path.role();
      }
  
@@ -1187,7 +1323,7 @@ index f819b13e..26b08855 100644
      this->set_last_pos(path.last_point());
      return gcode;
  }
-@@ -10474,6 +11034,25 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10474,6 +11115,25 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
      // check whether a straight travel move would need retraction
      LiftType lift_type = LiftType::SpiralLift;
      bool needs_retraction = this->needs_retraction(travel, role, lift_type);
@@ -1213,7 +1349,7 @@ index f819b13e..26b08855 100644
      // check whether wipe could be disabled without causing visible stringing
      bool could_be_wipe_disabled       = false;
      // Save state of use_external_mp_once for the case that will be needed to call twice m_avoid_crossing_perimeters.travel_to.
-@@ -10590,7 +11169,8 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10590,7 +11250,8 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
  
      // if a retraction would be needed, try to use reduce_crossing_wall to plan a
      // multi-hop travel path inside the configuration space
@@ -1223,7 +1359,22 @@ index f819b13e..26b08855 100644
          && !m_avoid_crossing_perimeters.disabled_once()
          && m_layer != nullptr   // A brim apron layer has no Layer to avoid crossing
          && m_writer.is_current_position_clear())
-@@ -10658,7 +11238,26 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10621,11 +11282,14 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+             m_wipe.reset_path();*/
+ 
+         Point last_post_before_retract = this->last_pos();
++        const bool wipe_changes_height = m_wipe.has_heights();
+         gcode += this->retract(false, false, lift_type, false, role);
+         // When "Wipe while retracting" is enabled, then extruder moves to another position, and travel from this position can cross perimeters.
+         // Because of it, it is necessary to call avoid crossing perimeters again with new starting point after calling retraction()
+         // FIXME Lukas H.: Try to predict if this second calling of avoid crossing perimeters will be needed or not. It could save computations.
+         if (last_post_before_retract != this->last_pos()) {
++            // Nonplanar: the wipe ended at another height than the extrusion, beside its material.
++            nonplanar_lift |= wipe_changes_height;
+             travel = Polyline { this->last_pos(), point };
+             if (m_config.reduce_crossing_wall && m_layer != nullptr) { // Belt brim apron layers have no Layer.
+                 // If in the previous call of m_avoid_crossing_perimeters.travel_to was use_external_mp_once set to true restore this value for next call.
+@@ -10658,7 +11322,26 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
      m_writer.add_object_change_labels(gcode);
  
      // use G1 because we rely on paths being straight (G0 may make round paths)
@@ -1251,7 +1402,7 @@ index f819b13e..26b08855 100644
          // Orca: use `travel_to_xyz` to ensure we start at the correct z, in case we moved z in custom/filament change gcode
          if (false/*m_spiral_vase*/) {
              // No lazy z lift for spiral vase mode
-@@ -10712,10 +11311,22 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -10712,10 +11395,22 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
          }
          this->set_last_pos(travel.points.back());
      }
@@ -1274,7 +1425,7 @@ index f819b13e..26b08855 100644
  //BBS
  LiftType GCode::to_lift_type(ZHopType z_hop_types) {
      switch (z_hop_types)
-@@ -10860,9 +11471,33 @@ std::string GCode::retract(bool toolchange, bool is_last_retraction, LiftType li
+@@ -10860,9 +11555,34 @@ std::string GCode::retract(bool toolchange, bool is_last_retraction, LiftType li
  {
      std::string gcode;
  
@@ -1290,8 +1441,9 @@ index f819b13e..26b08855 100644
 +    // process contact an extrusion is granted.  Skip it where deposited
 +    // material along the wipe is higher than the nozzle within the measured
 +    // hotend's reach (material at the nozzle height, such as the bead just
-+    // printed, does not count).
-+    if (m_config.use_nonplanar_layers.value && m_wipe.has_path()) {
++    // printed, does not count).  A wipe with its own heights only goes back
++    // over extruded positions and needs no such check.
++    if (m_config.use_nonplanar_layers.value && m_wipe.has_path() && ! m_wipe.has_heights()) {
 +        Polyline wipe_path;
 +        wipe_path.append(this->last_pos());
 +        wipe_path.append(m_wipe.path.points.begin() + 1, m_wipe.path.points.end());
@@ -1309,7 +1461,7 @@ index f819b13e..26b08855 100644
      if (FILAMENT_CONFIG(wipe) && m_wipe.has_path() && scale_(FILAMENT_CONFIG(wipe_distance)) > SCALED_EPSILON) {
          Wipe::RetractionValues wipeRetractions = m_wipe.calculateWipeRetractionLengths(*this, toolchange);
 diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
-index 6bfdfd31..8bf70692 100644
+index 6bfdfd31..c357f5b9 100644
 --- a/src/libslic3r/GCode.hpp
 +++ b/src/libslic3r/GCode.hpp
 @@ -9,6 +9,7 @@
@@ -1320,7 +1472,27 @@ index 6bfdfd31..8bf70692 100644
  #include "Point.hpp"
  #include "PlaceholderParser.hpp"
  #include "PrintConfig.hpp"
-@@ -311,6 +312,9 @@ public:
+@@ -81,6 +82,9 @@ class Wipe {
+ public:
+     bool enable;
+     Polyline path;
++    // Nonplanar: the same path with absolute print heights, if the extrusion just printed carries
++    // its own Z; empty otherwise.  Set by GCode::store_wipe_3d().
++    Polyline3 path_3d;
+ 
+     // Orca: retraction portions emitted before, during, and after the wipe move.
+     struct RetractionValues{
+@@ -91,7 +95,8 @@ public:
+ 
+     Wipe() : enable(false) {}
+     bool has_path() const { return !this->path.points.empty(); }
+-    void reset_path() { this->path = Polyline(); }
++    bool has_heights() const { return !this->path_3d.points.empty(); }
++    void reset_path() { this->path = Polyline(); this->path_3d = Polyline3(); }
+     std::string wipe(GCode &gcodegen, double length, bool toolchange = false, bool is_last = false);
+ 
+     // Orca: calculate the retraction portions that can be emitted at wipe speed.
+@@ -311,6 +316,9 @@ public:
      void            apply_print_config(const PrintConfig &print_config);
  
      std::string     travel_to(const Point& point, ExtrusionRole role, std::string comment, double z = DBL_MAX);
@@ -1330,7 +1502,7 @@ index 6bfdfd31..8bf70692 100644
      bool            needs_retraction(const Polyline& travel, ExtrusionRole role, LiftType& lift_type);
      std::string     retract(bool toolchange = false, bool is_last_retraction = false, LiftType lift_type = LiftType::NormalLift, bool apply_instantly = false, ExtrusionRole role = erNone);
      // extra_retract forwards a PETG pre-extrusion over-extrusion; default 0 -> identical to the plain deretract.
-@@ -882,6 +886,56 @@ protected:
+@@ -882,6 +890,59 @@ protected:
      std::optional<ToolchangePositionState> capture_toolchange_position();
      void synchronize_toolchange_position(const ToolchangePositionState &before,
                                           const std::string             &emitted_gcode);
@@ -1381,12 +1553,145 @@ index 6bfdfd31..8bf70692 100644
 +                                                              double speed, std::string &gcode);
 +    // Queue the conformal material that the plan emits before its home layer.
 +    void                                queue_advanced_conformal(const Print &print);
++    // Wipe along a path with absolute heights, starting at the current position: only back over
++    // positions the nozzle has just extruded at, which the deposition plan has checked.
++    void                                store_wipe_3d(Polyline3 path);
 +    std::string                         emit_deferred_material(int slot, unsigned int extruder_id);
 +    // Emit the deferred slots that belong after this object layer.
 +    std::string                         emit_deferred_after_layer(const PrintObject &print_object, unsigned int extruder_id);
  
      std::unique_ptr<CoolingBuffer>      m_cooling_buffer;
      std::unique_ptr<SpiralVase>         m_spiral_vase;
+diff --git a/src/libslic3r/GCode/NonplanarEmission.hpp b/src/libslic3r/GCode/NonplanarEmission.hpp
+new file mode 100644
+index 00000000..55302dee
+--- /dev/null
++++ b/src/libslic3r/GCode/NonplanarEmission.hpp
+@@ -0,0 +1,124 @@
++// OrcaSlicer Nonplanar: where conformal shells start, and the order of their pieces.
++#ifndef slic3r_GCode_NonplanarEmission_hpp_
++#define slic3r_GCode_NonplanarEmission_hpp_
++
++#include "../ExtrusionEntity.hpp"
++#include "../Point.hpp"
++#include "../libslic3r.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstddef>
++#include <memory>
++#include <vector>
++
++namespace Slic3r {
++
++// Pieces of one cut wall loop that share a slot, in loop order.  If the loop starts inside a
++// run of consecutive pieces, the piece after the last gap goes first: the run is then printed
++// without a stop where the loop happens to start (often its sharpest corner).
++inline void start_after_gap(std::vector<ExtrusionPath> &pieces)
++{
++    auto touch = [](const ExtrusionPath &a, const ExtrusionPath &b) {
++        return (a.last_point() - b.first_point()).cast<double>().norm() <= scaled<double>(0.05);
++    };
++    if (pieces.size() < 2 || ! touch(pieces.back(), pieces.front()))
++        return;
++    for (size_t i = pieces.size() - 1; i > 0; -- i)
++        if (! touch(pieces[i - 1], pieces[i])) {
++            std::rotate(pieces.begin(), pieces.begin() + i, pieces.end());
++            return;
++        }
++}
++
++// Gap fill tapers off towards a tip and arrives as one path per width step.  After chaining, print
++// each run of touching conformal steps from its wide end: at the thin end the filament primed after
++// a travel is more than the line itself takes.  `copies` owns the turned steps.
++inline void start_gap_fill_wide(std::vector<const ExtrusionEntity*> &fills, std::vector<std::unique_ptr<ExtrusionEntity>> &copies)
++{
++    auto step = [&fills](size_t i) -> const ExtrusionPath* {
++        const auto *path = dynamic_cast<const ExtrusionPath*>(fills[i]);
++        return path != nullptr && path->nonplanar_source && path->role() == erGapFill && path->can_reverse() ? path : nullptr;
++    };
++    for (size_t begin = 0, end = 0; begin < fills.size(); begin = end) {
++        end = begin + 1;
++        if (step(begin) == nullptr)
++            continue;
++        while (end < fills.size() && step(end) != nullptr &&
++               (step(end - 1)->last_point() - step(end)->first_point()).cast<double>().norm() <= scaled<double>(0.05))
++            ++ end;
++        if (step(begin)->width >= step(end - 1)->width)
++            continue;
++        std::reverse(fills.begin() + begin, fills.begin() + end);
++        for (size_t i = begin; i < end; ++ i) {
++            copies.emplace_back(fills[i]->clone());
++            copies.back()->reverse();
++            fills[i] = copies.back().get();
++        }
++    }
++}
++
++// The seam placer prefers sharp corners.  In a tip narrower than about three beads the start and
++// the end of a conformal loop leave a blob that has no room to spread, and the shells above
++// repeat it, so the start moves along the loop to the nearest place that is wide enough.  A loop
++// that is narrow as far as the search goes keeps its start.
++inline void move_start_out_of_tip(ExtrusionLoop &loop)
++{
++    std::vector<Vec2d>  points;
++    std::vector<double> at;     // arc length from the start of the loop (mm)
++    auto add = [&](const Point &p) {
++        const Vec2d q = unscaled<double>(p);
++        const double d = points.empty() ? 0. : (q - points.back()).norm();
++        if (points.empty() || d > 1e-6) {
++            at.push_back(points.empty() ? 0. : at.back() + d);
++            points.push_back(q);
++        }
++    };
++    for (const ExtrusionPath &path : loop.paths)
++        for (const Point3 &p : path.polyline.points)
++            add(p.to_point());
++    if (points.size() < 3)
++        return;
++    add(loop.first_point());
++
++    constexpr double step   = 0.1;
++    constexpr double search = 10.;      // farthest move of the start (mm)
++    const double     length = at.back();
++    const double     narrow = 3. * double(loop.paths.front().width);
++    const double     reach  = std::min(0.5 * length, 3. * search);
++    auto position = [&](double s) -> Vec2d {
++        s = std::fmod(s, length);
++        if (s < 0.)
++            s += length;
++        const size_t i = std::clamp<size_t>(size_t(std::upper_bound(at.begin(), at.end(), s) - at.begin()), 1, at.size() - 1);
++        const double t = std::clamp((s - at[i - 1]) / (at[i] - at[i - 1]), 0., 1.);
++        return points[i - 1] + t * (points[i] - points[i - 1]);
++    };
++    auto in_tip = [&](double s) {
++        const Vec2d p = position(s);
++        for (double d = step; d <= reach; d += step) {
++            const Vec2d ahead = position(s + d), behind = position(s - d);
++            // The other side of the loop is close by, but far along the loop.
++            for (const Vec2d &q : { ahead, behind })
++                if (const double gap = (q - p).norm(); gap < narrow && d > 2. * gap)
++                    return true;
++            // On the tip itself: both sides leave it at less than 60 degrees.
++            if (d <= narrow && (ahead - behind).norm() < d)
++                return true;
++        }
++        return false;
++    };
++    if (! in_tip(0.))
++        return;
++    for (double d = step; d <= std::min(search, 0.5 * length); d += step)
++        for (double s : { d, -d })
++            if (! in_tip(s)) {
++                const Vec2d p = position(s);
++                loop.split_at(Point::new_scale(p.x(), p.y()), false);
++                return;
++            }
++}
++
++} // namespace Slic3r
++
++#endif // slic3r_GCode_NonplanarEmission_hpp_
 diff --git a/src/libslic3r/GCodeWriter.hpp b/src/libslic3r/GCodeWriter.hpp
 index fbeb635f..d22c1687 100644
 --- a/src/libslic3r/GCodeWriter.hpp
@@ -1569,10 +1874,18 @@ index d691a1da..a669c506 100644
      // BBS
      ExPolygons              loverhangs;
 diff --git a/src/libslic3r/LayerRegion.cpp b/src/libslic3r/LayerRegion.cpp
-index 74ef2b74..0ab6ce23 100644
+index 74ef2b74..d67a139e 100644
 --- a/src/libslic3r/LayerRegion.cpp
 +++ b/src/libslic3r/LayerRegion.cpp
-@@ -34,6 +34,8 @@
+@@ -4,6 +4,7 @@
+ #include "ExtrusionEntity.hpp"
+ #include "Exception.hpp"
+ #include "Layer.hpp"
++#include "GCode/NonplanarEmission.hpp"
+ #include "BridgeDetector.hpp"
+ #include "ClipperUtils.hpp"
+ #include "Geometry.hpp"
+@@ -34,6 +35,8 @@
  #include <cassert>
  #include <string>
  #include <map>
@@ -1581,7 +1894,7 @@ index 74ef2b74..0ab6ce23 100644
  
  #include <boost/log/trivial.hpp>
  #include <boost/algorithm/clamp.hpp>
-@@ -45,6 +47,73 @@
+@@ -45,6 +48,73 @@
  
  namespace Slic3r {
  
@@ -1655,7 +1968,7 @@ index 74ef2b74..0ab6ce23 100644
  Flow LayerRegion::flow(FlowRole role) const
  {
      return this->flow(role, m_layer->height);
-@@ -93,10 +162,13 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
+@@ -93,10 +163,13 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
      // in place. However we're now only using its boundaries (which are invariant)
      // so we're safe. This guarantees idempotence of prepare_infill() also in case
      // that combine_infill() turns some fill_surface into VOID surfaces.
@@ -1671,7 +1984,7 @@ index 74ef2b74..0ab6ce23 100644
      // Trim surfaces by the fill_boundaries.
      this->fill_surfaces.surfaces.clear();
      const Polygons fill_boundaries = to_polygons(this->fill_expolygons);
-@@ -105,15 +177,76 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
+@@ -105,15 +178,76 @@ void LayerRegion::slices_to_fill_surfaces_clipped()
          if (! this_surfaces.empty())
              this->fill_surfaces.append(intersection_ex_by_piece(to_expolygons(this_surfaces), fill_boundaries), SurfaceType(surface_type));
      }
@@ -1749,7 +2062,7 @@ index 74ef2b74..0ab6ce23 100644
      const PrintObjectConfig& object_config = this->layer()->object()->config();
      // This needs to be in sync with PrintObject::_slice() slicing_mode_normal_below_layer!
      bool spiral_mode = print_config.spiral_mode &&
-@@ -148,11 +281,11 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
+@@ -148,11 +282,11 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
          fill_no_overlap
      );
      
@@ -1763,7 +2076,7 @@ index 74ef2b74..0ab6ce23 100644
          g.upper_slices_same_region = &this->layer()->upper_layer->get_region(region_id)->slices;
  
      g.layer_id              = (int)this->layer()->id();
-@@ -161,8 +294,10 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
+@@ -161,8 +295,10 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
      g.solid_infill_flow     = this->flow(frSolidInfill);
  
      // Cumulative sum of polygons over all the regions, less what the lower layer could not print.
@@ -1775,7 +2088,7 @@ index 74ef2b74..0ab6ce23 100644
          lower_slices   = g.printable_slices(this->layer()->lower_layer->lslices);
          g.lower_slices = &lower_slices;
      }
-@@ -547,6 +682,19 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
+@@ -547,6 +683,19 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
      // Radius (with added epsilon) to absorb empty regions emering from regularization of ensuring, viz  const float narrow_ensure_vertical_wall_thickness_region_radius = 0.5f * 0.65f * min_perimeter_infill_spacing;
      const float closing_radius = 0.55f * 0.65f * 1.05f * this->flow(frSolidInfill).scaled_spacing();
  
@@ -1795,7 +2108,7 @@ index 74ef2b74..0ab6ce23 100644
      // Expand the top / bottom / bridge surfaces into the shell thickness solid infills.
      double     layer_thickness;
      ExPolygons shells = union_ex(fill_surfaces_extract_expolygons(this->fill_surfaces.surfaces, { stInternalSolid }, layer_thickness));
-@@ -632,7 +780,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
+@@ -632,7 +781,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
      unsigned zones_expolygons_count = 0;
      for (const ExpansionZone& zone : expansion_zones)
          zones_expolygons_count += zone.expolygons.size();
@@ -1804,7 +2117,7 @@ index 74ef2b74..0ab6ce23 100644
      {
          Surface solid_templ(stInternalSolid, {});
          solid_templ.thickness = layer_thickness;
-@@ -646,6 +794,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
+@@ -646,6 +795,7 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
      this->fill_surfaces.append(std::move(bridges.surfaces));
      this->fill_surfaces.append(std::move(bottoms));
      this->fill_surfaces.append(std::move(tops));
@@ -1812,7 +2125,7 @@ index 74ef2b74..0ab6ce23 100644
  
  #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
      export_region_fill_surfaces_to_svg_debug("4_process_external_surfaces-final");
-@@ -1125,5 +1274,318 @@ void LayerRegion::simplify_loop(ExtrusionLoop* loop)
+@@ -1125,5 +1275,332 @@ void LayerRegion::simplify_loop(ExtrusionLoop* loop)
          this->simplify_path(&path);
  }
  
@@ -1853,6 +2166,20 @@ index 74ef2b74..0ab6ce23 100644
 +            if (split) {
 +                // A loop crossing a surface boundary is no longer a closed 3D
 +                // path. Separate paths force normal travels at the seam.
++                // Pieces that still follow each other around one surface are
++                // printed in this order: do not begin in a narrow tip, where
++                // every shell would start and end on the same spot.
++                bool ring = true;
++                for (size_t i = 0; i < projected.size() && ring; ++ i) {
++                    const ExtrusionPath &next = projected[(i + 1) % projected.size()];
++                    ring = projected[i].nonplanar_source && projected[i].source_surface_id == next.source_surface_id &&
++                        (projected[i].last_point() - next.first_point()).cast<double>().norm() <= scaled<double>(0.01);
++                }
++                if (ring) {
++                    ExtrusionLoop closed(std::move(projected));
++                    move_start_out_of_tip(closed);
++                    projected = std::move(closed.paths);
++                }
 +                for (auto &piece : projected) output.push_back(new ExtrusionPath(std::move(piece)));
 +                delete loop;
 +            } else {
@@ -6003,6 +6330,172 @@ index 00000000..ba9a6ae9
 +            REQUIRE(std::abs(nonplanar - planar) <= 0.02 * planar);
 +        }
 +    }
++}
+diff --git a/tests/libslic3r/CMakeLists.txt b/tests/libslic3r/CMakeLists.txt
+index 34f02ac8..0057c66d 100644
+--- a/tests/libslic3r/CMakeLists.txt
++++ b/tests/libslic3r/CMakeLists.txt
+@@ -61,6 +61,7 @@ add_executable(${_TEST_NAME}_tests
+     test_mutable_polygon.cpp
+     test_mutable_priority_queue.cpp
+     test_minimum_spanning_tree.cpp
++    test_nonplanar_emission.cpp
+     test_nozzle_volume_type.cpp
+     test_obj.cpp
+     test_step.cpp
+diff --git a/tests/libslic3r/test_nonplanar_emission.cpp b/tests/libslic3r/test_nonplanar_emission.cpp
+new file mode 100644
+index 00000000..1f251447
+--- /dev/null
++++ b/tests/libslic3r/test_nonplanar_emission.cpp
+@@ -0,0 +1,148 @@
++// Start points and print order of conformal shells.
++#include <catch2/catch_test_macros.hpp>
++#include <catch2/matchers/catch_matchers.hpp>
++#include <catch2/matchers/catch_matchers_floating_point.hpp>
++
++#include <cmath>
++#include <cstddef>
++#include <memory>
++#include <utility>
++#include <vector>
++
++#include "libslic3r/ExtrusionEntity.hpp"
++#include "libslic3r/GCode/NonplanarEmission.hpp"
++#include "libslic3r/Point.hpp"
++#include "libslic3r/libslic3r.h"
++
++using namespace Slic3r;
++using Catch::Matchers::WithinAbs;
++
++namespace {
++
++constexpr float bead = 0.42f;
++
++ExtrusionPath conformal_path(ExtrusionRole role, float width, const std::vector<Vec2d> &points)
++{
++    ExtrusionPath path(role, 0.08, width, 0.2f);
++    path.nonplanar_source = true;
++    for (const Vec2d &p : points)
++        path.polyline.points.emplace_back(scaled<coord_t>(p.x()), scaled<coord_t>(p.y()), scaled<coord_t>(1.));
++    return path;
++}
++
++ExtrusionLoop conformal_loop(const std::vector<Vec2d> &points)
++{
++    ExtrusionPaths paths;
++    paths.emplace_back(conformal_path(erExternalPerimeter, bead, points));
++    return ExtrusionLoop(std::move(paths));
++}
++
++double distance_mm(const Point &a, const Point &b) { return unscaled<double>((a - b).cast<double>().norm()); }
++
++std::vector<const ExtrusionEntity*> pointers(const std::vector<ExtrusionPath> &paths)
++{
++    std::vector<const ExtrusionEntity*> out;
++    for (const ExtrusionPath &path : paths)
++        out.push_back(&path);
++    return out;
++}
++
++} // namespace
++
++TEST_CASE("A conformal loop does not start in a narrow tip", "[NonplanarEmission]")
++{
++    // A slice 10 mm long that opens from 0 to 4 mm.
++    ExtrusionLoop loop = conformal_loop({ { 0., 0. }, { 10., -2. }, { 10., 2. }, { 0., 0. } });
++    const double  length = loop.length();
++    REQUIRE(loop.first_point() == Point(0, 0));
++
++    move_start_out_of_tip(loop);
++
++    // Three beads fit between the two sides where the loop starts now.
++    CHECK(2. * std::abs(unscaled<double>(loop.first_point().y())) > 2.9 * bead);
++    // It is still the same closed loop at the same height.
++    CHECK_THAT(distance_mm(loop.first_point(), loop.last_point()), WithinAbs(0., 0.001));
++    CHECK_THAT(unscaled<double>(loop.length()), WithinAbs(unscaled<double>(length), 0.01));
++    for (const ExtrusionPath &path : loop.paths)
++        for (const Point3 &p : path.polyline.points)
++            CHECK_THAT(unscaled<double>(p.z()), WithinAbs(1., 0.001));
++}
++
++TEST_CASE("A conformal loop keeps its start where moving it does not help", "[NonplanarEmission]")
++{
++    std::vector<Vec2d> points;
++    SECTION("the loop is wide at its start") { points = { { 0., 0. }, { 10., 0. }, { 10., 10. }, { 0., 10. }, { 0., 0. } }; }
++    SECTION("the loop is narrow as far as the search goes") { points = { { 0., 0. }, { 20., 0. }, { 20., 0.8 }, { -20., 0.8 }, { -20., 0. }, { 0., 0. } }; }
++
++    ExtrusionLoop loop = conformal_loop(points);
++    move_start_out_of_tip(loop);
++
++    CHECK(loop.first_point() == Point(0, 0));
++    CHECK(loop.paths.size() == 1);
++}
++
++TEST_CASE("Conformal gap fill that widens is printed from its wide end", "[NonplanarEmission]")
++{
++    const std::vector<ExtrusionPath> steps {
++        conformal_path(erGapFill, 0.1f, { { 0., 0. }, { 1., 0. } }),
++        conformal_path(erGapFill, 0.2f, { { 1., 0. }, { 2., 0. } }),
++        conformal_path(erGapFill, 0.3f, { { 2., 0. }, { 3., 0. } })
++    };
++    std::vector<const ExtrusionEntity*>           fills = pointers(steps);
++    std::vector<std::unique_ptr<ExtrusionEntity>> copies;
++
++    start_gap_fill_wide(fills, copies);
++
++    REQUIRE(fills.size() == steps.size());
++    CHECK(fills.front()->first_point() == steps.back().last_point());
++    CHECK(fills.back()->last_point() == steps.front().first_point());
++    for (size_t i = 1; i < fills.size(); ++ i) {
++        CHECK(fills[i]->first_point() == fills[i - 1]->last_point());
++        CHECK(dynamic_cast<const ExtrusionPath&>(*fills[i]).width < dynamic_cast<const ExtrusionPath&>(*fills[i - 1]).width);
++    }
++}
++
++TEST_CASE("Other fills keep their chained order", "[NonplanarEmission]")
++{
++    std::vector<ExtrusionPath> steps;
++    SECTION("the gap fill already starts at its wide end") {
++        steps = { conformal_path(erGapFill, 0.3f, { { 0., 0. }, { 1., 0. } }), conformal_path(erGapFill, 0.1f, { { 1., 0. }, { 2., 0. } }) };
++    }
++    SECTION("the steps do not touch") {
++        steps = { conformal_path(erGapFill, 0.1f, { { 0., 0. }, { 1., 0. } }), conformal_path(erGapFill, 0.3f, { { 5., 0. }, { 6., 0. } }) };
++    }
++    SECTION("the gap fill is planar") {
++        steps = { conformal_path(erGapFill, 0.1f, { { 0., 0. }, { 1., 0. } }), conformal_path(erGapFill, 0.3f, { { 1., 0. }, { 2., 0. } }) };
++        for (ExtrusionPath &path : steps)
++            path.nonplanar_source = false;
++    }
++    SECTION("the paths are solid infill") {
++        steps = { conformal_path(erTopSolidInfill, 0.1f, { { 0., 0. }, { 1., 0. } }), conformal_path(erTopSolidInfill, 0.3f, { { 1., 0. }, { 2., 0. } }) };
++    }
++
++    const std::vector<const ExtrusionEntity*>     chained = pointers(steps);
++    std::vector<const ExtrusionEntity*>           fills   = chained;
++    std::vector<std::unique_ptr<ExtrusionEntity>> copies;
++    start_gap_fill_wide(fills, copies);
++
++    CHECK(fills == chained);
++    CHECK(copies.empty());
++}
++
++TEST_CASE("Pieces of a cut wall loop start after the gap", "[NonplanarEmission]")
++{
++    // The loop starts at the origin, inside the run that is left of it.
++    std::vector<ExtrusionPath> pieces {
++        conformal_path(erExternalPerimeter, bead, { { 0., 0. }, { 5., 0. } }),
++        conformal_path(erExternalPerimeter, bead, { { 10., 10. }, { 0., 10. } }),
++        conformal_path(erExternalPerimeter, bead, { { 0., 10. }, { 0., 0. } })
++    };
++
++    start_after_gap(pieces);
++
++    REQUIRE(pieces.size() == 3);
++    CHECK(pieces.front().first_point() == Point::new_scale(10., 10.));
++    CHECK(pieces.back().last_point() == Point::new_scale(5., 0.));
++    for (size_t i = 1; i < pieces.size(); ++ i)
++        CHECK(pieces[i].first_point() == pieces[i - 1].last_point());
 +}
 diff --git a/version.inc b/version.inc
 index 3af5ce9d..e39dd8c9 100644
